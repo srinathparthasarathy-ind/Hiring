@@ -34,9 +34,9 @@ module.exports = async (req, res) => {
       let size = 0;
       for await (const c of req) {
         size += c.length;
-        if (size > MAX_BYTES) return L.send(res, 413, { error: 'Attachments can be up to 4 MB.' });
-        chunks.push(c);
+        if (size <= MAX_BYTES) chunks.push(c); // keep draining an oversize body so the connection stays clean
       }
+      if (size > MAX_BYTES) return L.send(res, 413, { error: 'Attachments can be up to 4 MB.' });
       const buf = Buffer.concat(chunks);
       if (buf.length < 8 || buf.subarray(0, 5).toString('latin1') !== '%PDF-') {
         return L.send(res, 400, { error: 'Attachments must be PDF files.' });
