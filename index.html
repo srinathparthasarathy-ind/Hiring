@@ -1,0 +1,843 @@
+<title>Req Pipeline Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: slim frosted global nav (brand, centred links, theme switch), then spacious pages: big headline, card grids, bento report tiles, sectioned forms. Palette: Apple-style blue on soft grey (light) or true black (night). */
+:root{
+  --bg:#f5f5f7; --surface:#ffffff; --fg:#1d1d1f; --ink:#1d1d1f; --muted:#6e6e73; --line:#e5e5ea; --fill:#f5f5f7;
+  --accent:#0071e3; --accent-fg:#ffffff; --accent-text:#0066cc; --accent-soft:#e8f2fd;
+  --good:#1a8a44; --good-soft:#e4f5ea; --bad:#d3322c; --bad-soft:#fdeceb; --warn:#9a5b00; --warn-soft:#fff2d4;
+  --info:#46546b; --info-soft:#eceff4;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 30px rgba(0,0,0,.06); --shadow-hi:0 2px 4px rgba(0,0,0,.05),0 16px 40px rgba(0,0,0,.12); --glass:rgba(251,251,253,.78);
+  --r:22px; --r-sm:12px;
+  --font:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Inter','Segoe UI',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#000000; --surface:#1c1c1e; --fg:#f5f5f7; --ink:#f5f5f7; --muted:#8e8e93; --line:#2f2f33; --fill:#2a2a2d;
+  --accent:#0a7bf0; --accent-fg:#ffffff; --accent-text:#2997ff; --accent-soft:#0f2a47;
+  --good:#4fd283; --good-soft:#123222; --bad:#ff6d66; --bad-soft:#3b1815; --warn:#ffc552; --warn-soft:#382a0a;
+  --info:#adbad3; --info-soft:#232a3a; --shadow:0 0 0 1px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.5); --shadow-hi:0 0 0 1px rgba(255,255,255,.07),0 18px 44px rgba(0,0,0,.65); --glass:rgba(0,0,0,.7); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#000000; --surface:#1c1c1e; --fg:#f5f5f7; --ink:#f5f5f7; --muted:#8e8e93; --line:#2f2f33; --fill:#2a2a2d;
+  --accent:#0a7bf0; --accent-fg:#ffffff; --accent-text:#2997ff; --accent-soft:#0f2a47;
+  --good:#4fd283; --good-soft:#123222; --bad:#ff6d66; --bad-soft:#3b1815; --warn:#ffc552; --warn-soft:#382a0a;
+  --info:#adbad3; --info-soft:#232a3a; --shadow:0 0 0 1px rgba(255,255,255,.04),0 10px 30px rgba(0,0,0,.5); --shadow-hi:0 0 0 1px rgba(255,255,255,.07),0 18px 44px rgba(0,0,0,.65); --glass:rgba(0,0,0,.7); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.47;letter-spacing:-.011em;-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 72px}
+h1,h2,h3,h4{font-family:var(--font);margin:0;text-wrap:balance;color:var(--ink);letter-spacing:-.025em}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+a{color:var(--accent-text);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1400px;margin:0 auto}
+header.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;min-height:52px;padding:6px 8px;margin:0 -8px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:15px;letter-spacing:-.02em;color:var(--ink)}
+.brand::before{content:"";width:14px;height:14px;border-radius:5px;background:linear-gradient(135deg,#46a0ff,#0071e3)}
+nav{display:flex;flex-wrap:wrap;gap:2px 6px;flex:1;min-width:0;justify-content:center}
+nav button{background:none;border:0;padding:6px 12px;cursor:pointer;color:var(--muted);font-size:13px;font-weight:500;border-radius:980px;transition:color .15s,background .15s}
+nav button:hover{color:var(--ink)}
+nav button[aria-current="page"]{color:var(--ink);background:var(--fill);font-weight:600}
+.who{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;min-width:0;line-height:1.25;text-align:right}
+.who b{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.themeseg{display:inline-flex;background:var(--fill);border-radius:980px;padding:2px}
+.themeseg button{border:0;background:none;width:28px;height:26px;border-radius:980px;cursor:pointer;color:var(--muted);display:grid;place-items:center}
+.themeseg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+main{padding-top:40px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 10px;margin-bottom:26px}
+.head h2{font-size:44px;font-weight:700;letter-spacing:-.04em;line-height:1.05;flex:1;min-width:240px}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{background:var(--surface);border:1px solid var(--line);padding:8px 18px;border-radius:980px;cursor:pointer;font-weight:500;color:var(--fg);transition:transform .08s,background .15s,border-color .15s}
+.btn:hover{background:var(--fill)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+.btn.primary:hover{background:var(--accent);filter:brightness(1.1)}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:3px 12px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px;border-radius:8px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px;align-items:center}
+input,select,textarea{background:var(--surface)}
+.filters input,.filters select,.f input,.f select,.f textarea{background:var(--fill);border:1px solid transparent;border-radius:var(--r-sm);padding:11px 14px;min-width:0;transition:border-color .15s,background .15s,box-shadow .15s}
+.filters input[type=file],.f input[type=file]{padding:9px 12px}
+.filters input:focus,.filters select:focus,.f input:focus,.f select:focus,.f textarea:focus{outline:0;background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.filters input[type=search]{flex:1;min-width:240px;border-radius:980px;padding-inline:18px}
+.seg{display:inline-flex;background:var(--fill);border-radius:980px;padding:3px;margin-left:auto}
+.seg button{border:0;background:none;padding:6px 16px;border-radius:980px;cursor:pointer;color:var(--muted);font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.panel{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow)}
+.tw{overflow-x:auto;border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);text-align:left;font-weight:600;padding:16px 18px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tr.click{cursor:pointer;transition:background .12s}
+tr.click:hover td{background:var(--fill)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:ui-monospace,'SF Mono',SFMono-Regular,Menlo,monospace;font-size:12.5px;font-weight:500}
+.pill{display:inline-block;padding:3px 11px;border-radius:980px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--info-soft);color:var(--info)}
+.pill.good{background:var(--good-soft);color:var(--good)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.acc{background:var(--accent-soft);color:var(--accent-text)}
+.muted{color:var(--muted)}
+.empty{padding:56px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:21px;font-weight:650;margin-bottom:6px;letter-spacing:-.025em}
+.cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.card{position:relative;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:22px;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-width:0;transition:transform .2s ease,box-shadow .2s ease}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-hi)}
+.card-top{display:flex;align-items:center;gap:10px}
+.card-top .sp{flex:1}
+.card h3{font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+.card .sub{color:var(--muted);overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--fill);color:var(--fg);border-radius:980px;padding:3px 11px;font-size:12.5px}
+.prog{margin-top:auto;padding-top:6px}
+.prog .t{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin-bottom:6px}
+.prog .t b{color:var(--ink);font-weight:600}
+.meter{height:6px;border-radius:99px;background:var(--fill);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.selall{display:flex;align-items:center;gap:8px;color:var(--muted);margin:0 0 12px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:18px}
+.stat{padding:22px 22px 20px}
+.stat .v{font-size:44px;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1}
+.stat .l{color:var(--muted);font-size:13px;margin-top:8px}
+.rowacts{display:flex;flex-direction:column;gap:5px;align-items:stretch;min-width:104px}
+.rowacts .btn{text-align:center;white-space:nowrap}
+th.acts-c,td.acts-c{position:sticky;right:0;z-index:2;background:var(--surface);border-left:1px solid var(--line)}
+tr.click:hover td.acts-c{background:var(--fill)}
+td{overflow-wrap:break-word}
+.frow th{padding:0 12px 12px;border-bottom:1px solid var(--line)}
+.frow input,.frow select{width:100%;min-width:90px;background:var(--fill);border:1px solid transparent;border-radius:9px;padding:6px 10px;font-size:12.5px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--fg)}
+.frow input:focus,.frow select:focus{outline:0;border-color:var(--accent);background:var(--surface)}
+th[data-sort]:hover{color:var(--ink)}th .ar{font-size:9px;color:var(--accent-text)}
+.stages{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:6px}
+.stg{padding:20px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0;transition:transform .2s ease,box-shadow .2s ease}
+.stg:hover{transform:translateY(-2px);box-shadow:var(--shadow-hi)}
+.stg.on{box-shadow:0 0 0 2px var(--accent),var(--shadow)}
+.stg .n{font-size:46px;font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.stg .nm{font-size:12.5px;min-height:1.4em;overflow-wrap:anywhere}
+.subs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sub-chip{display:inline-flex;gap:6px;align-items:center;border:0;cursor:pointer;background:var(--fill);color:var(--fg);border-radius:980px;padding:4px 11px;font-size:12.5px}
+.sub-chip b{font-variant-numeric:tabular-nums}
+.sub-chip.good{background:var(--good-soft);color:var(--good)}.sub-chip.bad{background:var(--bad-soft);color:var(--bad)}
+.sub-chip[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
+.cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);margin-bottom:6px;align-items:start}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;padding:18px}
+.facts>div{background:var(--fill);border-radius:14px;padding:14px 16px}
+.facts dt{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.facts dd{margin:4px 0 0;overflow-wrap:anywhere;font-weight:500}
+.jd{padding:0 22px 22px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}
+.sec{margin:34px 0 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sec h3{font-size:26px;font-weight:700;letter-spacing:-.03em;flex:1}
+.bars{padding:16px 22px 22px;display:grid;gap:12px}
+.bar-r{display:grid;grid-template-columns:130px 1fr 34px;gap:12px;align-items:center;font-size:13px}
+.bar-t{height:8px;background:var(--fill);border-radius:99px;overflow:hidden}
+.bar-t i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar-t i.good{background:var(--good)}.bar-t i.bad{background:var(--bad)}
+details.pick{position:relative}
+details.pick summary{list-style:none;cursor:pointer;background:var(--fill);border-radius:980px;padding:10px 18px}
+details.pick[open] .menu{position:absolute;z-index:5;top:100%;left:0;margin-top:6px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px;width:min(340px,86vw);max-height:320px;overflow:auto;box-shadow:var(--shadow-hi)}
+.menu label{display:flex;gap:9px;padding:7px 9px;border-radius:9px;cursor:pointer;align-items:center}
+.menu label:hover{background:var(--fill)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:50}
+#modal.on{display:flex}
+.dlg{background:var(--surface);border-radius:28px;width:min(780px,100%);padding:34px;box-shadow:0 30px 90px rgba(0,0,0,.35)}
+.dlg h3{font-size:30px;font-weight:700;letter-spacing:-.035em;margin-bottom:6px}
+.f{display:grid;gap:16px;grid-template-columns:1fr 1fr;margin-top:18px}
+.f .full{grid-column:1/-1}
+.f label{display:grid;gap:6px;font-weight:500;font-size:13px;min-width:0}
+.f label small{color:var(--muted);font-weight:400}
+.f textarea{min-height:180px;resize:vertical}
+.f input:disabled{opacity:.55}
+.fs{grid-column:1/-1;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:10px;border-top:1px solid var(--line);margin-top:4px}
+.fs:first-child{border-top:0;padding-top:0;margin-top:0}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:24px;flex-wrap:wrap;align-items:center}
+.err{color:var(--bad);font-size:13px;flex:1}
+#toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:980px;z-index:60;display:none;max-width:90vw;font-weight:500;box-shadow:0 12px 34px rgba(0,0,0,.3)}
+.gate{max-width:540px;margin:14vh auto 0;padding:40px}
+.gate h2{font-size:32px;font-weight:700;letter-spacing:-.035em;margin-bottom:10px}
+.note{padding:14px 18px;border-radius:var(--r-sm);background:var(--accent-soft);color:var(--accent-text);margin-bottom:18px}
+.dd{position:absolute;top:100%;left:0;right:0;z-index:80;margin-top:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px;max-height:240px;overflow:auto;box-shadow:var(--shadow-hi);padding:5px}
+.dd button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;cursor:pointer;border-radius:10px}
+.dd button:hover,.dd button:focus-visible{background:var(--fill)}
+.dd button small{display:block;color:var(--muted);font-size:12px}
+.dd .dd-msg{padding:10px 12px;color:var(--muted);font-size:12.5px}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.f{grid-template-columns:1fr}.bar-r{grid-template-columns:100px 1fr 30px}.head h2{font-size:34px}nav{order:3;flex-basis:100%;justify-content:flex-start}.who{margin-left:auto}.dlg{padding:24px}.seg{margin-left:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.card:hover{transform:none}}
+</style>
+
+<div class="wrap">
+  <header class="bar" id="topbar" hidden>
+    <div class="brand">Req Pipeline Tracker</div>
+    <nav id="nav" aria-label="Sections"></nav>
+    <div class="who" id="who"></div>
+  </header>
+  <main id="view"><div class="gate panel"><h2>Loading</h2><p class="muted">Signing you in and opening the shared data.</p></div></main>
+</div>
+<div id="modal" role="dialog" aria-modal="true"></div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+"use strict";
+/* ---------- constants ---------- */
+const SKILLS=['Front End','Back End','Data Engineer','Engineering Manager','Scrum Master','Data Modeller','Platform Engineer (DevOps)','Data Quality Engineer (ETL Tester)','AI Engineer','Quality Engineer (Full Stack)','Data Architect','AI Architect','Solution Architect','Product Owner','Business Analyst','Power BI Developer','Fresher / Trainee'].sort((a,b)=>a.localeCompare(b));
+const EXPS=['0-4','4-8','8-12','12-15','15+'];
+const ROUNDS=['L1','L2','L3','Manager Round','Customer Round','HR Round'];
+const STAGES=[].concat(...ROUNDS.map(r=>['Scheduled','Select','Reject'].map(s=>r+' '+s)),['Offer Rolled Out','Joined','Rejected Offer/Dropout']);
+const DROPOUT='Rejected Offer/Dropout';
+const ROLES={admin:'Admin',hiring_manager:'Engineering / Hiring Manager',ta:'Talent Acquisition'};
+const REQ_STATUS=['Active','Disabled','On Hold','Closed','Cancelled'];
+const normSt=s=>!s||s==='Open'?'Active':s;
+const MAXJD=5000;
+
+/* ---------- helpers ---------- */
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const key=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');
+const nowIso=()=>new Date().toISOString();
+const fmt=iso=>{if(!iso)return'';const d=new Date(iso);return isNaN(d)?'':d.toLocaleString([], {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+const fmtD=iso=>{if(!iso)return'';const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString([], {day:'2-digit',month:'short',year:'numeric'})};
+const opts=(list,sel,ph)=>(ph!=null?'<option value="">'+esc(ph)+'</option>':'')+list.map(o=>'<option'+(o===sel?' selected':'')+'>'+esc(o)+'</option>').join('');
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600)}
+function tone(stage){if(stage===DROPOUT||/ Reject$/.test(stage))return'bad';if(stage==='Joined'||/ Select$/.test(stage))return'good';if(stage==='Offer Rolled Out')return'acc';if(/Feedback/.test(stage))return'warn';return''}
+const stagePill=s=>'<span class="pill '+tone(s)+'">'+esc(s)+'</span>';
+function csv(rows){return '﻿'+rows.map(r=>r.map(c=>{c=String(c==null?'':c);return /[",\n\r]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n')}
+
+const PRIO=['High','Medium','Low'];
+const hEntry=(action,detail,stage)=>Object.assign({at:nowIso(),by:nm(),action,detail:detail||''},stage?{stage}:{});
+const withHist=(old,e)=>(Array.isArray(old)?old.slice(-199):[]).concat([e]);
+function histPanel(title,items,empty){
+  items=items.slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  return '<div class="panel" style="margin-bottom:8px"><div class="tw"><table style="min-width:640px"><thead><tr><th>When</th><th>Who</th><th>Event</th><th>Detail</th></tr></thead><tbody>'+
+   (items.length?items.map(h=>'<tr><td class="muted num">'+esc(fmt(h.at))+'</td><td>'+esc(h.by)+'</td><td>'+(h.stage?stagePill(h.stage):'<span class="pill">'+esc(h.action)+'</span>')+(h.who?'<div class="muted" style="font-size:12px">'+esc(h.who)+'</div>':'')+(h.stage?'<div class="muted" style="font-size:12px">'+esc(h.action)+'</div>':'')+'</td><td>'+esc(h.detail)+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">'+esc(empty)+'</td></tr>')+'</tbody></table></div></div>';
+}
+function histOfReq(r){
+  const own=(r.history||[]).map(h=>Object.assign({},h));
+  const cands=rowsOf(r.id).flatMap(x=>(x.history||[]).map(h=>Object.assign({},h,{who:x.candidateName})));
+  return own.concat(cands);
+}
+function histModal(x){
+  modal('<h3>History · '+esc(x.candidateName)+' <span class="muted mono" style="font-size:14px">'+esc(x.reqId)+'</span></h3>'+histPanel('',(x.history||[]),'No history recorded yet.')+
+   '<div class="acts"><button type="button" class="btn" data-act="close">Close</button></div>');
+}
+
+/* ---------- theme (per viewer, saved in this browser) ---------- */
+function getTheme(){try{return localStorage.getItem('theme')||'auto'}catch(e){return'auto'}}
+function applyTheme(m){const r=document.documentElement;if(m==='light'||m==='dark')r.setAttribute('data-theme',m);else r.removeAttribute('data-theme');try{localStorage.setItem('theme',m)}catch(e){}
+  document.querySelectorAll('[data-theme-set]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.themeSet===m)))}
+const SV='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+function themeSeg(){const m=getTheme();const bt=(k,l,ic)=>'<button type="button" data-theme-set="'+k+'" aria-pressed="'+(m===k)+'" aria-label="'+l+'" title="'+l+'">'+SV+ic+'</svg></button>';
+  return '<div class="themeseg" role="group" aria-label="Appearance">'+bt('light','Light mode','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')+bt('auto','Match my device','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>')+bt('dark','Night mode','<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>')+'</div>'}
+applyTheme(getTheme());
+
+/* ---------- state ---------- */
+let _vm='cards';try{_vm=localStorage.getItem('view')||'cards'}catch(e){}
+const S={view:_vm,accounts:[],db:null,me:null,owner:false,users:[],reqs:[],rows:[],audit:[],loaded:{users:false,reqs:false,rows:false},
+  appUser:null,tab:'reqs',selReq:null,geo:null,
+  f:{q:'',skill:'',status:'',exp:'',country:''},
+  p:{sort:{k:'req',dir:1},cf:{req:'',cand:'',rec:'',stage:'',notes:''},sel:new Set(),all:true,stage:'',round:'',view:(function(){try{return localStorage.getItem('pview')||'req'}catch(e){return'req'}})(),recruiter:'',q:''},confirm:null,gateKey:'',bootstrapped:false};
+const email=()=>String(S.me&&S.me.email||'').toLowerCase();
+const uid=()=>String(S.me&&S.me.id||'');
+const nm=()=>String(S.me&&S.me.name||email()||'User');
+const role=()=>{const r=S.appUser&&S.appUser.role;return r==='engineering'?'hiring_manager':r};
+const can={
+  createReq:()=>['admin','hiring_manager'].includes(role()),
+  editReq:r=>['admin','hiring_manager'].includes(role()),
+  rows:()=>['admin','ta'].includes(role()),
+  seeRows:()=>['admin','ta','hiring_manager'].includes(role()),
+  pipeline:()=>['admin','hiring_manager','ta'].includes(role()),
+  admin:()=>role()==='admin'
+};
+const reqById=id=>S.reqs.find(r=>r.id===id);
+const rowsOf=id=>S.rows.filter(x=>x.reqDoc===id);
+function stats(rows,open){
+  const joined=rows.filter(x=>x.stage==='Joined').length, offered=rows.filter(x=>x.stage==='Offer Rolled Out').length;
+  const dropped=rows.filter(x=>x.stage===DROPOUT||/ Reject$/.test(x.stage)).length;
+  return{total:rows.length,joined,offered,dropped,active:rows.length-joined-offered-dropped,remaining:Math.max(0,(open||0)-joined)};
+}
+async function log(action,target,detail){
+  try{await S.db.collection('audit').add({ts:nowIso(),by:nm(),action,target,detail:detail||''})}catch(e){}
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  const tm=setTimeout(()=>{if(!S.appUser&&!S.gateKey)gate('Could not reach the shared data','Open this page from claude.ai while signed in with your Altimetrik account, then refresh.')},12000);
+  try{
+    const claude=window.claude;
+    const user=claude&&await claude.use('user'); const db=claude&&await claude.use('db');
+    if(!user||!db){clearTimeout(tm);return gate('Sign-in needed','This tracker only opens for signed-in members of your organization. Open the link in claude.ai with your Altimetrik account.')}
+    S.db=db;S.user=user;S.me=await user.me();S.owner=await user.isOwner();
+    fetch('geo.json').then(r=>r.json()).then(g=>{S.geo=g}).catch(()=>{});
+    const sub=(name,fn,q)=>(q||db.collection(name)).onSnapshot(s=>{fn(s.docs.map(d=>Object.assign({id:d.id},d.data())));if(S.loaded[name]===false){S.loaded[name]=true}afterData()},e=>{console.error(name,e);if(name==='users')gate('Cannot read the user list',(e&&e.message)||'Permission denied.')});
+    sub('users',a=>{S.users=a});
+    sub('reqs',a=>{S.reqs=a.sort((x,y)=>String(y.createdAt).localeCompare(String(x.createdAt)))});
+    sub('pipeline',a=>{S.rows=a});
+    db.collection('accounts').onSnapshot(s=>{S.accounts=s.docs.map(d=>Object.assign({id:d.id,projects:[]},d.data())).sort((x,y)=>String(x.name).localeCompare(String(y.name)));if(S.tab==='accounts')flAccounts()},()=>{});
+  }catch(e){console.error(e);gate('Something went wrong',String(e&&e.message||e))}
+  clearTimeout(tm);
+}
+let subAudit=false;
+function afterData(){
+  if(!S.loaded.users)return;
+  if(!uid())return gate('Sign-in needed','The app could not identify you. Open it in claude.ai while signed in with your Altimetrik account.');
+  S.appUser=S.users.find(u=>u.id===uid())||null;
+  if(!S.appUser&&S.owner&&!S.bootstrapped){S.bootstrapped=true;
+    S.db.doc('users/'+uid()).set({name:nm(),email:email(),role:'admin',active:true,createdAt:nowIso(),createdBy:'owner bootstrap'}).then(()=>log('user.bootstrap',nm(),'Owner became first admin')).catch(e=>gate('Could not create the first admin',e.message));
+    return;}
+  if(!S.appUser){
+    if(!S.requested){S.requested=true;S.db.doc('requests/'+uid()).set({name:nm(),email:email(),requestedAt:nowIso()}).catch(()=>{})}
+    return gate('Access requested','Your sign-in works, but you have no role yet. A request has been sent to the Admins. Once they approve it, refresh this page.',nm());}
+  if(S.appUser.active===false)return gate('Access disabled','Your account was deactivated. Contact an Admin.');
+  if(can.admin()&&!subAudit){subAudit=true;S.db.collection('requests').onSnapshot(s=>{S.requests=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.tab==='users')flUsers()},()=>{});S.db.collection('audit').orderBy('ts','desc').limit(300).onSnapshot(s=>{S.audit=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.tab==='audit')fill()},()=>{})}
+  const k=role()+'|'+S.appUser.name;
+  if(k!==S.gateKey){S.gateKey=k;shell();go(allowed(S.tab)?S.tab:'reqs')}else fill();
+}
+function gate(t,m,mono){
+  S.gateKey='';$('#topbar').hidden=true;
+  $('#view').innerHTML='<div class="gate panel"><h2>'+esc(t)+'</h2><p class="muted">'+esc(m)+'</p>'+(mono?'<p class="mono" style="overflow-wrap:anywhere;user-select:all">'+esc(mono)+'</p>':'')+'</div>';
+}
+const allowed=t=>({reqs:1,req:1,accounts:can.admin(),new:can.createReq(),pipe:can.pipeline(),users:can.admin(),audit:can.admin()})[t];
+
+/* ---------- shell / nav ---------- */
+function shell(){
+  $('#topbar').hidden=false;
+  const tabs=[['reqs','Requirements',1],['pipe','Pipeline',can.pipeline()],['accounts','Accounts',can.admin()],['users','Users',can.admin()],['audit','Activity',can.admin()]].filter(t=>t[2]);
+  $('#nav').innerHTML=tabs.map(t=>'<button data-tab="'+t[0]+'">'+t[1]+'</button>').join('');
+  $('#who').innerHTML='<span><b>'+esc(S.appUser.name||nm())+'</b><br>'+esc(ROLES[role()]||role())+'</span>'+themeSeg();
+}
+function go(tab,id){
+  S.tab=tab;if(id!==undefined){S.selReq=id;S.focusCand=null}S.confirm=null;
+  document.querySelectorAll('#nav button').forEach(b=>b.dataset.tab===(tab==='req'||tab==='new'?'reqs':tab)?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  const v=$('#view');
+  v.innerHTML=({reqs:shReqs,req:shReq,accounts:shAccounts,new:()=>'',pipe:shPipe,users:shUsers,audit:shAudit})[tab]();
+  if(tab==='new'){S.tab='reqs';document.querySelectorAll('#nav button')[0].setAttribute('aria-current','page');v.innerHTML=shReqs();reqForm();}
+  fill();window.scrollTo(0,0);
+}
+function fill(){const m={reqs:flReqs,req:flReq,accounts:flAccounts,pipe:flPipe,users:flUsers,audit:flAudit};m[S.tab]&&m[S.tab]()}
+
+/* ---------- requirements list ---------- */
+function shReqs(){
+  const f=S.f;
+  return '<div class="head"><h2>Requirements</h2>'+
+    '<button class="btn" data-act="exp-reqs">Export CSV</button>'+
+    (can.createReq()?'<button class="btn" data-act="bulk">Upload Excel</button>':'')+
+    (can.createReq()?'<button class="btn primary" data-act="new-req">New requirement</button>':'')+'</div>'+
+    '<div class="filters"><input type="search" id="f-q" placeholder="Search req ID, project, manager, skill" value="'+esc(f.q)+'" aria-label="Search">'+
+    '<select id="f-skill" aria-label="Skill">'+opts(SKILLS,f.skill,'All skills')+'</select>'+
+    '<select id="f-exp" aria-label="Experience">'+opts(EXPS,f.exp,'Any experience')+'</select>'+
+    '<select id="f-status" aria-label="Status">'+opts(REQ_STATUS,f.status,'Any status')+'</select>'+
+    '<select id="f-country" aria-label="Country"><option value="">Any country</option></select>'+
+    '<select id="f-jump" aria-label="Jump to req ID"><option value="">Jump to req ID…</option></select>'+
+    '<div class="seg" role="group" aria-label="View"><button type="button" data-view="cards" aria-pressed="'+(S.view!=='table')+'">Cards</button><button type="button" data-view="table" aria-pressed="'+(S.view==='table')+'">Table</button></div></div>'+
+    '<div id="bulkbar"></div><div id="res"></div>';
+}
+function filteredReqs(){
+  const f=S.f,q=f.q.toLowerCase();
+  return S.reqs.filter(r=>(!f.skill||r.skill===f.skill)&&(!f.exp||r.expRange===f.exp)&&(!f.status||normSt(r.status)===f.status)&&(!f.country||r.country===f.country)&&
+    (!q||[r.reqId,r.project,r.hiringManager,r.customerManager,r.skill,r.account,r.city||r.state,r.role,r.recruiter,r.priority].join(' ').toLowerCase().includes(q)));
+}
+function flReqs(){
+  const ct=[...new Set(S.reqs.map(r=>r.country).filter(Boolean))].sort();
+  const c=$('#f-country');if(c&&c.options.length!==ct.length+1)c.innerHTML=opts(ct,S.f.country,'Any country');
+  const j=$('#f-jump');if(j&&j.options.length!==S.reqs.length+1)j.innerHTML='<option value="">Jump to req ID…</option>'+S.reqs.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.reqId)+'</option>').join('');
+  const list=filteredReqs();
+  const ed=can.editReq({});S.sel=S.sel||new Set();const vis=new Set(list.map(r=>r.id));S.sel.forEach(id=>{if(!reqById(id))S.sel.delete(id)});
+  const nsel=[...S.sel].length,allOn=list.length>0&&list.every(r=>S.sel.has(r.id));
+  const bb=$('#bulkbar');if(bb)bb.innerHTML=ed&&nsel?'<div class="panel" style="padding:10px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>'+nsel+' selected</b><button class="btn sm primary" data-act="bulk-status" data-v="Active">Set Active</button><button class="btn sm danger" data-act="bulk-status" data-v="Disabled">Disable</button><select id="bs-more" aria-label="Other status"><option value="">Other status…</option>'+REQ_STATUS.filter(x=>x!=='Active'&&x!=='Disabled').map(x=>'<option>'+x+'</option>').join('')+'</select><button class="btn sm" data-act="bulk-clear">Clear selection</button><span class="muted" id="bs-msg"></span></div>':'';
+  const empty='<div class="panel empty"><b>'+(S.reqs.length?'No requirements match':'No requirements yet')+'</b>'+(S.reqs.length?'Clear a filter to see more.':(can.createReq()?'Use New requirement to add the first one.':'Engineering will add requirements here.'))+'</div>';
+  if(!list.length){$('#res').innerHTML=empty;return}
+  if(S.view==='table'){
+    $('#res').innerHTML='<div class="panel"><div class="tw"><table><thead><tr>'+(ed?'<th style="width:34px"><input type="checkbox" data-selall aria-label="Select all shown"'+(allOn?' checked':'')+'></th>':'')+'<th>Req ID</th><th>Skill</th><th>Positions</th><th>Location</th><th>Experience</th><th>Account</th><th>Project</th><th>Priority</th><th>Recruiter</th><th>Status</th></tr></thead><tbody>'+
+    list.map(r=>{const st=stats(rowsOf(r.id),r.openPositions);return '<tr class="click" data-open="'+esc(r.id)+'">'+(ed?'<td><input type="checkbox" data-sel="'+esc(r.id)+'" aria-label="Select '+esc(r.reqId)+'"'+(S.sel.has(r.id)?' checked':'')+'></td>':'')+'<td class="mono">'+esc(r.reqId)+'</td><td>'+esc(r.skill)+'</td>'+
+    '<td class="num">'+esc(r.openPositions)+' open'+(can.seeRows()?' · '+st.joined+' joined':'')+'</td><td>'+esc([r.city||r.state,r.country].filter(Boolean).join(', '))+'</td><td class="num">'+esc(r.expRange?r.expRange+' yrs':'—')+'</td><td>'+esc(r.account||'—')+'</td><td>'+esc(r.project)+'</td><td>'+esc(r.priority||'—')+'</td><td>'+esc(r.recruiter||r.hiringManager||'—')+'</td><td>'+reqPill(r.status)+'</td></tr>'}).join('')+'</tbody></table></div></div>';
+    return}
+  $('#res').innerHTML=(ed?'<label class="selall"><input type="checkbox" data-selall'+(allOn?' checked':'')+'> Select all shown</label>':'')+'<div class="cards">'+list.map(r=>{
+    const st=stats(rowsOf(r.id),r.openPositions),open=+r.openPositions||0,pct=open?Math.min(100,Math.round(st.joined/open*100)):0,loc=[r.city||r.state,r.country].filter(Boolean).join(', ');
+    return '<div class="card" data-open="'+esc(r.id)+'"><div class="card-top">'+(ed?'<input type="checkbox" data-sel="'+esc(r.id)+'" aria-label="Select '+esc(r.reqId)+'"'+(S.sel.has(r.id)?' checked':'')+'>':'')+'<span class="mono muted">'+esc(r.reqId)+'</span><span class="sp"></span>'+reqPill(r.status)+'</div>'+
+    '<h3>'+esc(r.skill)+'</h3><div class="sub">'+esc([r.account,r.project].filter(Boolean).join(' · ')||'No account')+'</div>'+
+    '<div class="chips">'+[loc,r.expRange?r.expRange+' yrs':'',r.priority].filter(Boolean).map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div>'+
+    '<div class="prog"><div class="t"><span>'+(can.seeRows()?'<b>'+st.joined+'</b> of '+open+' joined':'<b>'+open+'</b> open position'+(open===1?'':'s'))+'</span><span>'+esc(r.recruiter||r.hiringManager||'')+'</span></div>'+(can.seeRows()?'<div class="meter"><i style="width:'+pct+'%"></i></div>':'')+'</div></div>'}).join('')+'</div>';
+}
+const reqPill=s=>{s=normSt(s);return '<span class="pill '+({Active:'good','On Hold':'warn',Disabled:'bad',Cancelled:'bad'}[s]||'')+'">'+esc(s)+'</span>'};
+
+/* ---------- requirement detail ---------- */
+function shReq(){return '<div class="head"><button class="btn sm" data-tab="reqs" data-act="back">← All requirements</button></div><div id="detail"></div>'}
+function flReq(){
+  const r=reqById(S.selReq);const d=$('#detail');if(!d)return;
+  if(!r){d.innerHTML='<div class="empty panel"><b>Requirement not found</b>It may have been removed.</div>';return}
+  const rows=rowsOf(r.id).sort((a,b)=>String(a.createdAt).localeCompare(String(b.createdAt)));const st=stats(rows,r.openPositions);
+  let h='<div class="head"><h2><span class="mono">'+esc(r.reqId)+'</span> · '+esc(r.skill)+'</h2>'+reqPill(r.status)+
+    (can.editReq(r)?'<button class="btn" data-act="edit-req" data-id="'+esc(r.id)+'">Edit requirement</button>':'')+'</div>'+
+    '<div class="panel"><dl class="facts">'+
+    [['Role',r.role],['Open positions',r.openPositions],['Priority',r.priority],['Recruiter',r.recruiter],['Target date',r.targetDate],['Demand type',r.demandType],['Experience',r.expRange?r.expRange+' years':''],['Location',[r.city||r.state,r.country].filter(Boolean).join(', ')],['Account',r.account],['Project',r.project],['Hiring manager',r.hiringManager],['Customer manager',r.customerManager],['Raised by',r.createdByName],['Created',fmtD(r.createdAt)],['Tracker comment',r.trackerComment]].map(x=>'<div><dt>'+x[0]+'</dt><dd>'+esc(x[1]||'—')+'</dd></div>').join('')+
+    '</dl><div class="muted" style="padding:0 16px 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Job description</div><div class="jd">'+esc(r.jd)+'</div></div>';
+  if(can.seeRows()){
+    h+='<div class="grid" style="margin-top:16px">'+[['Open positions',r.openPositions],['Remaining',st.remaining],['Candidates',st.total],['In process',st.active],['Offered',st.offered],['Joined',st.joined],['Rejected / dropped',st.dropped]].map(x=>'<div class="panel stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
+    '<div class="sec"><h3>Candidate pipeline ('+rows.length+')</h3>'+(can.rows()?'<button class="btn primary" data-act="add-row" data-id="'+esc(r.id)+'">Add candidate</button>':'')+'</div>'+
+    '<div class="panel"><div class="tw">'+rowsTable(rows,false)+'</div></div>';
+  }else h+='<p class="muted" style="margin-top:16px">Candidate pipeline is visible to Talent Acquisition, Hiring Managers and Admins.</p>';
+  const fc=can.seeRows()&&rows&&rowsOf(r.id).find(x=>x.id===S.focusCand);
+  if(fc){const hh=fc.history||[];
+    h+='<div class="sec"><h3>History · '+esc(fc.candidateName)+' ('+hh.length+')</h3><button class="btn sm" data-act="unfocus">Show requirement history</button></div>'+histPanel('',hh,'No history recorded for this candidate yet.');}
+  else{const hh=r.history||[];
+    h+='<div class="sec"><h3>Requirement history ('+hh.length+')</h3><span class="muted">'+(can.seeRows()?'Click a candidate above to see that candidate\'s history':'')+'</span></div>'+histPanel('',hh,'No history yet.');}
+  d.innerHTML=h;
+}
+function rowsTable(rows,showReq){
+  if(!rows.length)return '<div class="empty"><b>No candidates yet</b>Talent Acquisition adds candidates here as they are submitted.</div>';
+  return '<table><thead><tr>'+(showReq?'<th>Req ID</th>':'')+'<th>Candidate</th><th>Recruiter</th><th>Status</th><th>Notes / reason</th><th>Files</th><th>Updated</th><th class="acts-c"></th>'+'</tr></thead><tbody>'+
+  rows.map(x=>{const rq=reqById(x.reqDoc);return '<tr class="click" data-cand="'+esc(x.id)+'"'+(!showReq&&S.focusCand===x.id?' style="background:var(--accent-soft)"':'')+'>'+(showReq?'<td class="mono">'+esc(x.reqId||(rq&&rq.reqId))+'</td>':'')+'<td>'+esc(x.candidateName)+'</td><td>'+esc(x.recruiterName)+'<br><span class="muted">'+esc(x.recruiterEmail)+'</span></td><td>'+stagePill(x.stage)+'</td><td>'+esc(x.stage===DROPOUT?x.reason:x.notes)+'</td><td>'+cvLink(x)+((x.feedbacks||[]).length?'<div style="margin-top:4px">'+fbLinks(x)+'</div>':'')+'</td><td class="muted" style="white-space:nowrap">'+esc(fmt(x.updatedAt))+'<br>'+esc(x.updatedBy)+'</td>'+
+  '<td class="acts-c"><div class="rowacts"><button class="btn sm" data-act="hist-row" data-id="'+esc(x.id)+'">History ('+((x.history||[]).length)+')</button>'+(can.rows()?'<button class="btn sm" data-act="edit-row" data-id="'+esc(x.id)+'">Update</button><button class="btn sm danger" data-act="del-row" data-id="'+esc(x.id)+'">'+(S.confirm===x.id?'Confirm delete':'Delete')+'</button>':'')+'</div></td></tr>'}).join('')+'</tbody></table>';
+}
+
+function fbLinks(x){const f=(x&&x.feedbacks)||[];return f.length?f.map(y=>'<a href="/_blob/'+esc(y.id)+'" target="_blank" rel="noopener" title="'+esc(y.name)+'">'+esc(y.stage||'Feedback')+'</a>').join('<br>'):'<span class="muted">—</span>'}
+function cvLink(x){return x&&x.cv&&x.cv.id?'<a href="/_blob/'+esc(x.cv.id)+'" target="_blank" rel="noopener">View CV</a>':'<span class="muted">—</span>'}
+
+/* ---------- pipeline (admin + hiring manager) ---------- */
+function shPipe(){
+  return '<div class="head"><h2>Pipeline</h2><button class="btn" data-act="exp-pipe">Export CSV</button>'+(can.rows()?'<button class="btn primary" data-act="add-row" data-id="">Add candidate</button>':'')+'</div>'+
+  '<div class="filters"><details class="pick" id="pk"><summary id="pk-s">All requirements</summary><div class="menu" id="pk-m"></div></details>'+
+  '<select id="p-stage" aria-label="Status">'+opts(STAGES,S.p.stage,'Any status')+'</select>'+
+  '<input type="search" id="p-rec" placeholder="Recruiter" value="'+esc(S.p.recruiter)+'" aria-label="Recruiter">'+
+  '<input type="search" id="p-q" placeholder="Search candidate or req ID" value="'+esc(S.p.q)+'" aria-label="Search candidate">'+
+  '<div class="seg" role="group" aria-label="Pipeline view"><button type="button" data-pview="req" aria-pressed="'+(S.p.view!=='stage')+'">By requirement</button><button type="button" data-pview="stage" aria-pressed="'+(S.p.view==='stage')+'">By stage</button></div></div>'+
+  '<div id="p-sum"></div><div class="sec"><h3 id="p-cnt">Candidates</h3></div><div class="panel"><div class="tw" id="p-tab"></div></div>';
+}
+let pkKey='';
+function baseRows(){
+  const p=S.p,ids=p.all?null:p.sel,rec=p.recruiter.toLowerCase(),q=p.q.toLowerCase();
+  return S.rows.filter(x=>(!ids||ids.has(x.reqDoc))&&(!rec||(x.recruiterName+' '+x.recruiterEmail).toLowerCase().includes(rec))&&(!q||(x.candidateName+' '+x.reqId).toLowerCase().includes(q)));
+}
+function pipeRows(){
+  const p=S.p;
+  return baseRows().filter(x=>(!p.stage||x.stage===p.stage)&&(!p.round||x.stage.indexOf(p.round+' ')===0))
+   .sort((a,b)=>String(a.reqId).localeCompare(String(b.reqId))||String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+const STG_GROUPS=ROUNDS.map(r=>({key:r,label:r,subs:['Scheduled','Select','Reject'].map(s=>r+' '+s)})).concat([{key:'Offer Rolled Out',label:'Offer rolled out',subs:null},{key:'Joined',label:'Joined',subs:null},{key:DROPOUT,label:'Rejected offer / dropout',subs:null}]);
+const PCOLS=[['req','Req ID',x=>x.reqId||'','text'],['cand','Candidate',x=>x.candidateName||'','text'],['rec','Recruiter',x=>(x.recruiterName||'')+' '+(x.recruiterEmail||''),'text'],['stage','Status',x=>x.stage||'','select'],['notes','Notes / reason',x=>(x.stage===DROPOUT?x.reason:x.notes)||'','text'],['cv','Files',null,null],['upd','Updated',x=>x.updatedAt||'',null],['act','',null,null]];
+const hasCf=()=>Object.values(S.p.cf).some(v=>v);
+function pipeView(){
+  const cf=S.p.cf,so=S.p.sort,col=PCOLS.find(c=>c[0]===so.k);
+  let rows=pipeRows().filter(x=>PCOLS.every(c=>{const v=cf[c[0]];if(!v||!c[2])return true;const s=c[2](x);return c[3]==='select'?s===v:s.toLowerCase().includes(v.toLowerCase())}));
+  if(col&&col[2]){const kv=x=>so.k==='stage'?(STAGES.indexOf(x.stage)<0?999:STAGES.indexOf(x.stage)):col[2](x).toLowerCase();
+    rows=rows.slice().sort((a,c)=>{const p=kv(a),q=kv(c);return (typeof p==='number'?p-q:String(p).localeCompare(String(q),undefined,{numeric:true}))*so.dir})}
+  return rows;
+}
+function pipeHead(){
+  const so=S.p.sort;
+  return '<thead><tr>'+PCOLS.map(c=>c[2]||c[0]==='upd'?'<th data-sort="'+c[0]+'" role="button" tabindex="0" aria-sort="'+(so.k===c[0]?(so.dir>0?'ascending':'descending'):'none')+'" style="cursor:pointer;user-select:none">'+c[1]+' <span class="ar">'+(so.k===c[0]?(so.dir>0?'▲':'▼'):'')+'</span></th>':'<th'+(c[0]==='act'?' class="acts-c"':'')+'>'+c[1]+'</th>').join('')+'</tr>'+
+  '<tr class="frow">'+PCOLS.map(c=>c[3]==='text'?'<th><input data-cf="'+c[0]+'" type="search" placeholder="Filter" aria-label="Filter '+esc(c[1])+'" value="'+esc(S.p.cf[c[0]]||'')+'"></th>':c[3]==='select'?'<th><select data-cf="'+c[0]+'" aria-label="Filter '+esc(c[1])+'">'+opts(STAGES,S.p.cf[c[0]],'All')+'</select></th>':'<th'+(c[0]==='act'?' class="acts-c"':'')+'></th>').join('')+'</tr></thead>';
+}
+function drawPipeTable(rows){
+  if(!$('#p-body'))$('#p-tab').innerHTML='<table>'+pipeHead()+'<tbody id="p-body"></tbody></table>';
+  document.querySelectorAll('#p-tab th[data-sort]').forEach(th=>{const k=th.dataset.sort,so=S.p.sort;th.setAttribute('aria-sort',so.k===k?(so.dir>0?'ascending':'descending'):'none');th.querySelector('.ar').textContent=so.k===k?(so.dir>0?'▲':'▼'):''});
+  const html=rows.length?rowsTable(rows,true):'';const m=html.match(/<tbody>([\s\S]*)<\/tbody>/);
+  $('#p-body').innerHTML=m?m[1]:'<tr><td colspan="8" class="empty">'+(S.rows.length?'No candidates match the filters.':'No candidates yet. Talent Acquisition adds them as they are submitted.')+'</td></tr>';
+}
+function stageBoard(){
+  const rows=baseRows(),p=S.p;
+  const inG=(g,x)=>g.subs?x.stage.indexOf(g.key+' ')===0:x.stage===g.key;
+  const other=rows.filter(x=>!STG_GROUPS.some(g=>inG(g,x)));
+  return '<div class="stages">'+STG_GROUPS.map(g=>{
+    const it=rows.filter(x=>inG(g,x)),active=g.subs?p.round===g.key&&!p.stage:p.stage===g.key;
+    const names=it.slice(0,3).map(x=>x.candidateName).join(', ')+(it.length>3?' +'+(it.length-3):'');
+    return '<div class="stg panel'+(active?' on':'')+'" data-sgroup="'+esc(g.key)+'" tabindex="0" role="button" aria-pressed="'+active+'"><div class="eyebrow">'+esc(g.label)+'</div><div class="n">'+it.length+'</div>'+
+     '<div class="muted nm">'+(it.length?esc(names):'No one here')+'</div>'+
+     (g.subs?'<div class="subs">'+g.subs.map(s=>{const c=it.filter(x=>x.stage===s).length,on=p.stage===s,k=s.split(' ').pop();return '<button type="button" class="sub-chip '+(k==='Select'?'good':k==='Reject'?'bad':'')+'" data-sstage="'+esc(s)+'" aria-pressed="'+on+'"><span>'+k+'</span><b>'+c+'</b></button>'}).join('')+'</div>':'')+'</div>'}).join('')+'</div>'+
+   (other.length?'<p class="muted" style="margin:12px 4px 0">'+other.length+' candidate'+(other.length===1?'':'s')+' with an older status not shown above.</p>':'');
+}
+function flPipe(){
+  const p=S.p;const k=S.reqs.map(r=>r.id).join('|');
+  if(k!==pkKey){pkKey=k;$('#pk-m').innerHTML='<label><input type="checkbox" data-pk="all"'+(p.all?' checked':'')+'> <b>All requirements</b></label>'+S.reqs.map(r=>'<label><input type="checkbox" data-pk="'+esc(r.id)+'"'+(!p.all&&p.sel.has(r.id)?' checked':'')+'> <span class="mono">'+esc(r.reqId)+'</span> <span class="muted">'+esc(r.skill)+'</span></label>').join('')}
+  $('#pk-s').textContent=p.all?'All requirements':(p.sel.size+' requirement'+(p.sel.size===1?'':'s')+' selected');
+  const scope=S.reqs.filter(r=>p.all||p.sel.has(r.id));
+  const sr=scope.map(r=>({r,st:stats(rowsOf(r.id),r.openPositions)}));
+  const tot=sr.reduce((a,x)=>({open:a.open+(+x.r.openPositions||0),total:a.total+x.st.total,joined:a.joined+x.st.joined,offered:a.offered+x.st.offered,dropped:a.dropped+x.st.dropped,active:a.active+x.st.active}),{open:0,total:0,joined:0,offered:0,dropped:0,active:0});
+  const scopeRows=S.rows.filter(x=>p.all||p.sel.has(x.reqDoc));
+  const byRound=ROUNDS.map(r=>[r,scopeRows.filter(x=>x.stage.indexOf(r+' ')===0).length]).concat([['Offer rolled out',tot.offered],['Joined',tot.joined],['Rejected / dropped',tot.dropped]]);
+  const mx=Math.max(1,...byRound.map(x=>x[1]));
+  $('#p-sum').innerHTML='<div class="grid">'+[['Open positions',tot.open],['Remaining',Math.max(0,tot.open-tot.joined)],['Candidates',tot.total],['In process',tot.active],['Offered',tot.offered],['Joined',tot.joined]].map(x=>'<div class="panel stat"><div class="v">'+x[1]+'</div><div class="l">'+x[0]+'</div></div>').join('')+'</div>'+
+   '<div class="cols"><div class="panel"><div class="eyebrow" style="padding:22px 22px 0">Where candidates are now</div><div class="bars">'+
+   byRound.map((x,i)=>'<div class="bar-r"><span>'+esc(x[0])+'</span><span class="bar-t"><i class="'+(i===8?'bad':i===7?'good':'')+'" style="width:'+Math.round(x[1]/mx*100)+'%"></i></span><span class="num">'+x[1]+'</span></div>').join('')+'</div></div>'+
+   '<div class="panel"><div class="eyebrow" style="padding:22px 22px 0">By requirement</div><div class="tw"><table><thead><tr><th>Req ID</th><th>Skill</th><th>Open</th><th>Remaining</th><th>Candidates</th><th>In process</th><th>Offered</th><th>Joined</th><th>Rejected / dropped</th></tr></thead><tbody>'+
+   (sr.length?sr.map(x=>'<tr class="click" data-open="'+esc(x.r.id)+'"><td class="mono">'+esc(x.r.reqId)+'</td><td>'+esc(x.r.skill)+'</td><td class="num">'+esc(x.r.openPositions)+'</td><td class="num">'+x.st.remaining+'</td><td class="num">'+x.st.total+'</td><td class="num">'+x.st.active+'</td><td class="num">'+x.st.offered+'</td><td class="num">'+x.st.joined+'</td><td class="num">'+x.st.dropped+'</td></tr>').join(''):'<tr><td colspan="9" class="empty">No requirements selected.</td></tr>')+'</tbody></table></div></div></div>';
+  if(S.p.view==='stage')$('#p-sum').innerHTML=stageBoard();
+  const rows=pipeView();$('#p-cnt').innerHTML='Candidates ('+rows.length+')'+(hasCf()?' <button class="btn sm" data-act="clear-cf">Clear column filters</button>':'')+((S.p.stage||S.p.round)?' <span class="pill acc">'+esc(S.p.stage||S.p.round)+'</span> <button class="btn sm" data-act="clear-stage">Clear stage filter</button>':'');drawPipeTable(rows);
+}
+
+/* ---------- users (admin) ---------- */
+/* ---------- accounts and projects (admin) ---------- */
+function shAccounts(){return '<div class="head"><h2>Accounts and projects</h2></div>'+
+  '<div class="note">Requirements pick an Account first, then one of that account\'s Projects. Only Admins can create them here.</div>'+
+  '<div class="panel" style="padding:14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input id="ac-name" placeholder="New account name" maxlength="120" aria-label="New account name" style="flex:1;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button class="btn primary" data-act="add-account">Add account</button></div><div id="ac-list"></div>'}
+function usedBy(acc,proj){return S.reqs.filter(r=>r.account===acc&&(proj==null||r.project===proj)).length}
+function flAccounts(){
+  const L=$('#ac-list');if(!L)return;
+  const keep={};document.querySelectorAll('[data-pinput]').forEach(i=>{if(i.value)keep[i.dataset.pinput]=i.value});
+  L.innerHTML=S.accounts.length?S.accounts.map(a=>{const n=usedBy(a.name);
+    return '<div class="panel" style="padding:14px;margin-bottom:12px"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px"><h3 style="flex:1;min-width:160px;font-size:17px">'+esc(a.name)+'</h3><span class="muted">'+n+' requirement'+(n===1?'':'s')+'</span><button class="btn sm danger" data-act="rm-account" data-id="'+esc(a.id)+'">'+(S.confirm==='a:'+a.id?'Confirm remove':'Remove account')+'</button></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">'+((a.projects||[]).length?a.projects.map(p=>'<span class="pill acc" style="display:inline-flex;gap:6px;align-items:center">'+esc(p)+' <button type="button" data-act="rm-project" data-id="'+esc(a.id)+'" data-p="'+esc(p)+'" aria-label="Remove project '+esc(p)+'" title="'+(S.confirm==='p:'+a.id+':'+p?'Click again to confirm':'Remove project')+'" style="background:none;border:0;cursor:pointer;color:inherit;padding:0;font-weight:700">'+(S.confirm==='p:'+a.id+':'+p?'?':'×')+'</button></span>').join(''):'<span class="muted">No projects yet.</span>')+'</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><input data-pinput="'+esc(a.id)+'" placeholder="New project name" maxlength="120" aria-label="New project for '+esc(a.name)+'" style="flex:1;min-width:200px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px" value="'+esc(keep[a.id]||'')+'"><button class="btn" data-act="add-project" data-id="'+esc(a.id)+'">Add project</button></div></div>'}).join(''):'<div class="empty panel"><b>No accounts yet</b>Add the first account above, then add its projects.</div>';
+}
+async function addAccount(){
+  const i=$('#ac-name'),name=i.value.trim().replace(/\s+/g,' ');if(!name)return toast('Enter an account name');
+  const id='a_'+key(name);if(S.accounts.some(a=>a.id===id||a.name.toLowerCase()===name.toLowerCase()))return toast('That account already exists');
+  await S.db.doc('accounts/'+id).set({name,projects:[],createdAt:nowIso(),createdBy:nm()});await log('account.add',name);i.value='';toast('Account added');
+}
+async function addProject(id){
+  const a=S.accounts.find(x=>x.id===id),i=document.querySelector('[data-pinput="'+id+'"]');if(!a||!i)return;
+  const name=i.value.trim().replace(/\s+/g,' ');if(!name)return toast('Enter a project name');
+  if((a.projects||[]).some(p=>p.toLowerCase()===name.toLowerCase()))return toast('That project already exists under '+a.name);
+  await S.db.doc('accounts/'+id).update({projects:(a.projects||[]).concat([name]).sort((x,y)=>x.localeCompare(y))});await log('project.add',a.name,name);i.value='';toast('Project added');
+}
+async function rmProject(id,p){
+  const a=S.accounts.find(x=>x.id===id);if(!a)return;
+  const n=usedBy(a.name,p);if(n)return toast(n+' requirement'+(n===1?' uses':'s use')+' this project, so it cannot be removed. Set those requirements to Disabled or Closed instead.');
+  const k='p:'+id+':'+p;if(S.confirm!==k){S.confirm=k;return flAccounts()}
+  S.confirm=null;await S.db.doc('accounts/'+id).update({projects:(a.projects||[]).filter(x=>x!==p)});await log('project.remove',a.name,p);toast('Project removed');
+}
+async function rmAccount(id){
+  const a=S.accounts.find(x=>x.id===id);if(!a)return;
+  const n=usedBy(a.name);if(n)return toast(n+' requirement'+(n===1?' uses':'s use')+' this account, so it cannot be removed.');
+  const k='a:'+id;if(S.confirm!==k){S.confirm=k;return flAccounts()}
+  S.confirm=null;await S.db.doc('accounts/'+id).delete();await log('account.remove',a.name);toast('Account removed');
+}
+function projOpts(acc,sel){
+  const a=S.accounts.find(x=>x.name===acc);if(!a)return '<option value="">'+(sel?'':'Select account first')+'</option>'+(sel?'<option selected>'+esc(sel)+'</option>':'');
+  let l=(a.projects||[]).slice();if(sel&&!l.includes(sel))l.unshift(sel);
+  return opts(l,sel,l.length?'Select project':'No projects for this account');
+}
+
+function shUsers(){return '<div class="head"><h2>Users and roles</h2><button class="btn primary" data-act="add-user">Add user</button></div>'+
+  '<div class="note">Sign-in and password reset are handled by the Altimetrik/Claude account. People who open the app without a role appear under Access requests: pick a role and approve. For Admins, also give them Editor access in Share.</div><div id="rq"></div><div class="panel"><div class="tw" id="ut"></div></div>'}
+function flUsers(){
+  const rq=(S.requests||[]).filter(r=>!S.users.some(u=>u.id===r.id));
+  $('#rq').innerHTML=rq.length?'<div class="sec"><h3>Access requests ('+rq.length+')</h3></div><div class="panel" style="margin-bottom:16px"><div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Requested</th><th>Role</th><th></th></tr></thead><tbody>'+rq.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.email||'—')+'</td><td class="muted">'+esc(fmt(r.requestedAt))+'</td><td><select data-rqrole="'+esc(r.id)+'" aria-label="Role">'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(k==='ta'?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></td><td style="white-space:nowrap"><button class="btn sm primary" data-act="approve" data-id="'+esc(r.id)+'">Approve</button> <button class="btn sm danger" data-act="dismiss" data-id="'+esc(r.id)+'">Dismiss</button></td></tr>').join('')+'</tbody></table></div></div>':'';
+  const u=S.users.slice().sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));
+  $('#ut').innerHTML='<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+u.map(x=>{const me=x.id===uid();
+   return '<tr><td>'+esc(x.name)+(me?' <span class="muted">(you)</span>':'')+'</td><td>'+esc(x.email||'—')+'</td><td><select data-role="'+esc(x.id)+'" aria-label="Role"'+(me?' disabled':'')+'>'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(x.role===k||(k==='hiring_manager'&&x.role==='engineering')?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></td>'+
+   '<td>'+(x.active===false?'<span class="pill bad">Disabled</span>':'<span class="pill good">Active</span>')+'</td><td>'+(me?'':'<button class="btn sm" data-act="toggle-user" data-id="'+esc(x.id)+'">'+(x.active===false?'Enable':'Disable')+'</button>')+'</td></tr>'}).join('')+'</tbody></table>';
+}
+function shAudit(){return '<div class="head"><h2>Activity log</h2><span class="muted">Latest 300 changes</span></div><div class="panel"><div class="tw" id="at"></div></div>'}
+function flAudit(){
+  $('#at').innerHTML=S.audit.length?'<table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead><tbody>'+S.audit.map(a=>'<tr><td class="muted num">'+esc(fmt(a.ts))+'</td><td>'+esc(a.by)+'</td><td><span class="pill">'+esc(a.action)+'</span></td><td class="mono">'+esc(a.target)+'</td><td>'+esc(a.detail)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty"><b>No activity yet</b>Changes to requirements, candidates and users appear here.</div>';
+}
+
+/* ---------- modal + forms ---------- */
+function modal(html){const m=$('#modal');m.innerHTML='<div class="dlg">'+html+'</div>';m.classList.add('on');const f=m.querySelector('input:not([disabled]),select,textarea');f&&f.focus()}
+function closeModal(){$('#modal').classList.remove('on');$('#modal').innerHTML=''}
+function formErr(m){const e=$('#modal .err');if(e)e.textContent=m||''}
+function busy(on){const b=$('#modal [type=submit]');if(b){b.disabled=on;b.textContent=on?'Saving…':b.dataset.label}}
+
+function cityField(country,sel){
+  const list=S.geo&&S.geo[country];
+  if(!country)return '<input id="rf-city" disabled placeholder="Select country first">';
+  if(list&&list.length)return '<input id="rf-city" list="rf-cl" value="'+esc(sel||'')+'" placeholder="Start typing a city" autocomplete="off"><datalist id="rf-cl">'+list.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>';
+  return '<input id="rf-city" value="'+esc(sel||'')+'" placeholder="City">';
+}
+function reqForm(r){
+  const edit=!!r;r=r||{};const countries=S.geo?Object.keys(S.geo):[];const projects=[...new Set(S.reqs.map(x=>x.project).filter(Boolean))].sort();
+  modal('<h3>'+(edit?'Edit requirement':'New requirement')+'</h3><form id="rf" class="f" autocomplete="off"><input type="hidden" id="rf-id" value="'+esc(r.id||'')+'">'+
+  '<div class="fs">Requirement</div>'+
+  '<label>Req ID<input id="rf-reqId" required maxlength="40" value="'+esc(r.reqId||'')+'"'+(edit?' disabled':'')+'></label>'+
+  '<label>Number of open positions<input id="rf-pos" type="number" min="1" max="999" required value="'+esc(r.openPositions||1)+'"></label>'+
+  '<label>Skillset<select id="rf-skill" required>'+opts(SKILLS,r.skill,'Select skillset')+'</select></label>'+
+  '<label>Experience (years)<select id="rf-exp">'+opts(EXPS,r.expRange,'Select range')+'</select></label>'+
+  '<label>Role title<input id="rf-role" maxlength="160" value="'+esc(r.role||'')+'"></label>'+
+  '<label>Status<select id="rf-status">'+opts(REQ_STATUS,normSt(r.status))+'</select></label>'+
+  '<label>Priority<select id="rf-prio">'+opts(PRIO,(r.priority||'').trim(),'Not set')+'</select></label>'+
+  '<div class="fs">Location</div>'+
+  '<label>Country<select id="rf-country">'+(countries.length?opts(countries,r.country,'Select country'):'<option>'+esc(r.country||'')+'</option>')+'</select></label>'+
+  '<label>City'+cityField(r.country,r.city||r.state)+'</label>'+
+  '<div class="fs">Account and project</div>'+
+  (S.accounts.length?'':'<div class="note full" style="margin:0">No accounts exist yet. An Admin must add accounts and projects in the Accounts tab before requirements can be raised.</div>')+
+  '<label>Account<select id="rf-account" required>'+opts(S.accounts.map(a=>a.name).concat(r.account&&!S.accounts.some(a=>a.name===r.account)?[r.account]:[]),r.account,'Select account')+'</select></label>'+
+  '<label>Project name<select id="rf-project" required>'+projOpts(r.account,r.project)+'</select></label>'+
+  '<div class="fs">People and timing</div>'+
+  '<label style="position:relative">Hiring manager<small>Search the Altimetrik directory, or type a name if not found</small><input id="rf-hm" maxlength="120" autocomplete="off" value="'+esc(r.hiringManager||'')+'"><div class="dd" id="rf-hml" hidden></div></label>'+
+  '<label>Customer manager<input id="rf-cm" maxlength="120" value="'+esc(r.customerManager||'')+'"></label>'+
+  '<label>Recruiter<input id="rf-rec" maxlength="120" value="'+esc(r.recruiter||'')+'"></label>'+
+  '<label>Target date<input id="rf-due" type="date" value="'+esc(r.targetDate||'')+'"></label>'+
+  '<div class="fs">Job description</div>'+
+  '<label class="full">Job description <small id="rf-cnt">0 / '+MAXJD+'</small><textarea id="rf-jd" maxlength="'+MAXJD+'">'+esc(r.jd||'')+'</textarea></label>'+
+  '<div class="acts full"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="'+(edit?'Save changes':'Create requirement')+'">'+(edit?'Save changes':'Create requirement')+'</button></div></form>');
+  $('#rf-cnt').textContent=($('#rf-jd').value.length)+' / '+MAXJD;
+}
+async function saveReq(){
+  const g=i=>$('#rf-'+i).value.trim();const id0=g('id'),edit=!!id0;
+  const d={reqId:edit?reqById(id0).reqId:g('reqId'),openPositions:parseInt(g('pos'),10),skill:g('skill'),expRange:g('exp'),country:g('country'),city:g('city'),account:g('account'),project:g('project'),status:g('status'),hiringManager:g('hm'),customerManager:g('cm'),jd:$('#rf-jd').value.trim(),priority:g('prio'),recruiter:g('rec'),targetDate:g('due'),role:g('role')};
+  if(!S.accounts.length&&!edit)return formErr('An Admin must create accounts and projects first.');
+  if(S.accounts.length&&!d.account)return formErr('Select an account.');
+  if(!d.reqId||!(d.openPositions>=1)||!d.skill||!d.project)return formErr('Fill in Req ID, positions, skillset and project.');
+  if(d.jd.length>MAXJD)return formErr('Job description is limited to '+MAXJD+' characters.');
+  if(d.country&&!d.city)return formErr('Pick a city.');
+  const cl=S.geo&&S.geo[d.country];if(cl&&cl.length){const c=cl.find(x=>x.toLowerCase()===d.city.toLowerCase());if(!c)return formErr('Pick a city from the list for '+d.country+'.');d.city=c}
+  busy(true);formErr('');
+  try{
+    if(edit){const old=reqById(id0);d.updatedAt=nowIso();d.updatedBy=nm();await S.db.doc('reqs/'+id0).update(d);
+      const ch=Object.keys(d).filter(k=>!/^updated/.test(k)&&String(old[k]==null?'':old[k])!==String(d[k])).map(k=>k+': '+(old[k]==null?'—':old[k])+' → '+(k==='jd'?'(edited)':d[k]));
+      if(ch.length)await S.db.doc('reqs/'+id0).update({history:withHist(old.history,hEntry('Requirement edited',ch.join('; ').slice(0,800)))});
+      await log('req.update',d.reqId,ch.join('; ').slice(0,600));toast('Requirement updated')}
+    else{const id='r_'+key(d.reqId);const ex=await S.db.doc('reqs/'+id).get();if(ex.exists){busy(false);return formErr('Req ID '+d.reqId+' already exists.')}
+      d.createdAt=nowIso();d.createdBy=uid();d.createdByName=nm();d.updatedAt=d.createdAt;d.updatedBy=nm();d.history=[hEntry('Requirement created',d.skill+' × '+d.openPositions+' · '+d.project)];await S.db.doc('reqs/'+id).set(d);
+      await log('req.create',d.reqId,d.skill+' × '+d.openPositions);toast('Requirement created')}
+    closeModal();
+  }catch(e){busy(false);formErr(e&&e.message||'Save failed')}
+}
+function rowForm(reqDoc,row){
+  const r=reqById(reqDoc||(row&&row.reqDoc))||null;const edit=!!row;row=row||{};const adm=role()==='admin';
+  modal('<h3>'+(edit?'Update candidate':'Add candidate')+(r?' · <span class="mono">'+esc(r.reqId)+'</span>':'')+'</h3>'+(adm&&!edit?'<p class="muted" style="margin:-6px 0 12px">As Admin you can enter this on behalf of a Talent Acquisition recruiter. Set the recruiter below.</p>':'')+'<form id="wf" class="f" autocomplete="off">'+
+  (r?'<input type="hidden" id="wf-req" value="'+esc(r.id)+'">':'<label class="full">Requirement<select id="wf-req" required><option value="">Select req ID</option>'+S.reqs.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.reqId)+' · '+esc(q.skill)+'</option>').join('')+'</select></label>')+'<input type="hidden" id="wf-id" value="'+esc(row.id||'')+'">'+
+  '<div class="fs">Recruiter</div>'+'<label style="position:relative">Recruiter name<small>Search the Altimetrik directory. Email fills in when you pick a person.</small>'+'<input id="wf-rn" required maxlength="120" autocomplete="off" value="'+esc(row.recruiterName||(adm?'':S.me.name)||'')+'"><div class="dd" id="wf-rnl" hidden></div></label>'+
+  '<label>Recruiter email<small id="wf-hint">&nbsp;</small><input id="wf-re" type="email" maxlength="160" value="'+esc(row.recruiterEmail||(adm?'':email()))+'" placeholder="name@altimetrik.com"></label>'+
+  '<div class="fs">Candidate</div>'+'<label>Candidate name<input id="wf-cn" required maxlength="120" value="'+esc(row.candidateName||'')+'"></label>'+
+  '<div class="fs">Interview status</div>'+'<label>Interview status<select id="wf-st" required>'+opts(row.stage&&!STAGES.includes(row.stage)?[row.stage].concat(STAGES):STAGES,row.stage,'Select status')+'</select></label>'+
+  '<label class="full" id="wf-rs-w" '+(row.stage===DROPOUT?'':'hidden')+'>Reason for rejecting offer / dropout<textarea id="wf-rs" style="min-height:70px" maxlength="500">'+esc(row.reason||'')+'</textarea></label>'+
+  (edit?(row.cv?'<div class="full muted">Candidate CV: '+cvLink(row)+'</div>':''):'<label class="full">Candidate CV (PDF, required)<small>Required only when the candidate is first added. Max 10 MB. Convert Word files to PDF first.</small><input id="wf-cv" type="file" accept=".pdf,application/pdf" required style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px"></label>')+
+  '<label class="full" id="wf-fb-w"'+(/ (Select|Reject)$/.test(row.stage||'')?'':' hidden')+'>Interview feedback attachment (PDF, optional)<small>Attach feedback for a Select or Reject, or just add notes below.</small><input id="wf-fb" type="file" accept=".pdf,application/pdf" style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px"></label>'+
+  '<label class="full">Notes (optional)<textarea id="wf-nt" style="min-height:70px" maxlength="500">'+esc(row.notes||'')+'</textarea></label>'+
+  '<div class="acts full"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="Save">Save</button></div></form>');
+}
+async function saveRow(){
+  const g=i=>$('#wf-'+i).value.trim();const id=g('id'),r=reqById(g('req'));if(!r)return formErr('Select a requirement.');
+  const d={reqDoc:r.id,reqId:r.reqId,recruiterName:g('rn'),recruiterEmail:g('re'),candidateName:g('cn'),stage:g('st'),reason:g('st')===DROPOUT?g('rs'):'',notes:g('nt'),updatedAt:nowIso(),updatedBy:nm()};
+  if(!d.recruiterName||!d.candidateName||!d.stage)return formErr('Fill in recruiter, candidate and status.');
+  if(d.stage===DROPOUT&&!d.reason)return formErr('A reason is required for Rejected Offer/Dropout.');
+  const pdfOk=f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf';
+  const cvf=!id&&$('#wf-cv')&&$('#wf-cv').files[0];
+  const fbf=!$('#wf-fb-w').hidden&&$('#wf-fb').files[0];
+  if(!id&&!cvf)return formErr('Upload the candidate CV (PDF). It is required when the candidate is first added.');
+  for(const f of [cvf,fbf]){if(f&&!pdfOk(f))return formErr('Attachments must be PDF files.');if(f&&f.size>10*1024*1024)return formErr('Attachments can be up to 10 MB.')}
+  busy(true);formErr('');
+  try{
+    const up=async f=>{const as=await window.claude.use('assets');if(!as)throw new Error('File upload is not available for your account. Ask the app owner to check sharing access.');const r2=await as.upload(f.type==='application/pdf'?f:new Blob([f],{type:'application/pdf'}));return{id:r2.id,name:f.name,size:r2.sizeBytes}};
+    let fb=null;
+    if(cvf)d.cv=await up(cvf);
+    if(fbf){fb=await up(fbf);fb.stage=d.stage;fb.at=nowIso();fb.by=nm()}
+    const oldRow=id&&S.rows.find(x=>x.id===id);
+    d.feedbacks=((oldRow&&oldRow.feedbacks)||[]).concat(fb?[fb]:[]);
+    if(id){const old=S.rows.find(x=>x.id===id);const moved=old&&old.stage!==d.stage;d.history=withHist(old&&old.history,hEntry(moved?'Status changed':'Details updated',(moved?(old.stage+' → '+d.stage):'Stage unchanged ('+d.stage+')')+(d.reason?' · '+d.reason:(d.notes?' · '+d.notes:''))+(fb?' · Feedback attached: '+fb.name:''),d.stage));await S.db.doc('pipeline/'+id).update(d);await log('candidate.update',r.reqId,d.candidateName+': '+(old&&old.stage)+' → '+d.stage+(d.reason?' ('+d.reason+')':''))}
+    else{d.createdAt=d.updatedAt;d.createdBy=uid();d.history=[hEntry('Candidate added','Recruiter '+d.recruiterName+' · CV '+(d.cv?d.cv.name:'')+(fb?' · Feedback attached: '+fb.name:''),d.stage)];await S.db.collection('pipeline').add(d);await log('candidate.add',r.reqId,d.candidateName+' · '+d.stage+' · recruiter '+d.recruiterName)}
+    toast('Saved');closeModal();
+  }catch(e){busy(false);formErr(e&&e.message||'Save failed')}
+}
+let dirHits=[],dirSeq=0;
+async function dirSearch(q,boxId,inputId){
+  const seq=++dirSeq;let hits=[],failed=false;
+  try{hits=S.user?await S.user.search(q):[]}catch(e){failed=true}
+  if(seq!==dirSeq)return;
+  dirHits=hits;const box=$('#'+boxId);if(!box)return;
+  box.dataset.for=inputId;
+  box.innerHTML=hits.length?hits.slice(0,30).map((h,i)=>'<button type="button" data-pick="'+i+'">'+esc(h.name)+(h.email?'<small>'+esc(h.email)+'</small>':'')+'</button>').join(''):
+    '<div class="dd-msg">'+(failed||q?'No match in the directory (it may be unavailable for your account). You can type the name manually.':'Start typing a name to search the directory.')+'</div>';
+  box.hidden=false;
+}
+function pickPerson(i){
+  const h=dirHits[i];if(!h)return;const box=document.querySelector('.dd:not([hidden])');const inp=box&&$('#'+box.dataset.for);if(!inp)return;
+  inp.value=h.name;if(box)box.hidden=true;
+  if(inp.id==='wf-rn'){const e=$('#wf-re'),hint=$('#wf-hint');
+    if(h.email){e.value=h.email;hint.textContent='Email filled from the directory.'}
+    else{e.value='';hint.textContent='The directory did not share this person\'s email. Please enter it.';e.focus()}}
+}
+let pickHits=[];
+function userForm(){
+  pickHits=[];
+  modal('<h3>Add user</h3><form id="uf" class="f" autocomplete="off"><label class="full">Find a person<small>Search by name or email. If nobody shows up, ask them to open the app once and approve their access request.</small><input id="uf-q" type="search" placeholder="Start typing a name"></label>'+
+  '<div class="full" id="uf-res" style="display:grid;gap:4px"></div>'+
+  '<label>Role<select id="uf-r">'+Object.keys(ROLES).map(k=>'<option value="'+k+'">'+ROLES[k]+'</option>').join('')+'</select></label>'+
+  '<div class="acts full"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="Add user">Add user</button></div></form>');
+}
+async function searchPeople(q){
+  let hits=[];try{hits=await S.user.search(q)}catch(e){}
+  pickHits=hits;const box=$('#uf-res');if(!box)return;
+  box.innerHTML=hits.length?hits.map((h,i)=>'<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="radio" name="uf-p" value="'+i+'"> '+esc(h.name)+(h.email?' <span class="muted">'+esc(h.email)+'</span>':'')+'</label>').join(''):(q?'<span class="muted">No match found.</span>':'');
+}
+async function saveUser(){
+  const sel=document.querySelector('input[name="uf-p"]:checked');if(!sel)return formErr('Pick a person from the search results.');
+  const h=pickHits[+sel.value],r=$('#uf-r').value;
+  busy(true);try{
+    if(S.users.some(u=>u.id===h.id)){busy(false);return formErr('That person already has access.')}
+    await S.db.doc('users/'+h.id).set({name:h.name,email:h.email||'',role:r,active:true,createdAt:nowIso(),createdBy:nm()});await log('user.add',h.name,ROLES[r]);toast('User added');closeModal();
+  }catch(x){busy(false);formErr(x&&x.message||'Save failed')}
+}
+async function approve(id){
+  const q=(S.requests||[]).find(r=>r.id===id),sel=document.querySelector('[data-rqrole="'+id+'"]');if(!q)return;
+  await S.db.doc('users/'+id).set({name:q.name,email:q.email||'',role:sel.value,active:true,createdAt:nowIso(),createdBy:nm()});
+  await S.db.doc('requests/'+id).delete();await log('user.add',q.name,ROLES[sel.value]);toast('Approved');
+}
+/* ---------- bulk upload ---------- */
+const TPL_HEAD=['Req ID','Open Positions','Skillset','Experience (years)','Country','City','Account','Project Name','Hiring Manager','Customer Manager','Job Description'];
+const TPL_KEYS=['reqid','openpositions','skillset','experience_years','country','city','account','project_name','hiring_manager','customer_manager','job_description'];
+const SAMPLE_ID='SAMPLE-001';
+async function saveFile(filename,data){
+  try{const dl=await window.claude.use('downloads');if(!dl)throw 0;await dl.save({filename,data});toast('File ready')}catch(e){toast((e&&e.code==='declined')?'Download cancelled':'Download is not available here')}
+}
+function downloadTemplate(){
+  if(!window.XLSX)return toast('Excel library did not load. Refresh and try again.');
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([TPL_HEAD,[SAMPLE_ID,2,'Back End','4-8','India','Bengaluru',(S.accounts[0]?S.accounts[0].name:'Sample Account'),((S.accounts[0]&&S.accounts[0].projects[0])||'Sample Project'),'Hiring Manager Name','Customer Manager Name','Paste the job description here (up to 5000 characters). This sample row is ignored on upload, so overwrite or delete it.']]);
+  ws['!cols']=[14,16,34,18,18,18,22,24,22,22,70].map(w=>({wch:w}));
+  ['D2'].forEach(a=>{ws[a]={t:'s',v:'4-8'}});
+  XLSX.utils.book_append_sheet(wb,ws,'Requirements');
+  const countries=S.geo?Object.keys(S.geo):[];const n=Math.max(SKILLS.length,EXPS.length,countries.length);
+  const al=[['Skillset','Experience (years)','Country']];for(let i=0;i<n;i++)al.push([SKILLS[i]||'',EXPS[i]||'',countries[i]||'']);
+  const w2=XLSX.utils.aoa_to_sheet(al);w2['!cols']=[{wch:38},{wch:20},{wch:34}];XLSX.utils.book_append_sheet(wb,w2,'Allowed values');
+  const mx=Math.max(1,...countries.map(c=>S.geo[c].length));const cr=[countries.slice()];for(let i=0;i<mx;i++)cr.push(countries.map(c=>S.geo[c][i]||''));
+  const w3=XLSX.utils.aoa_to_sheet(cr);w3['!cols']=countries.map(()=>({wch:24}));XLSX.utils.book_append_sheet(wb,w3,'Cities');
+  const ins=XLSX.utils.aoa_to_sheet([['How to fill this sheet'],['1. One requirement per row on the Requirements sheet. Keep the header row as it is.'],['2. Req ID must be unique and not already in the tracker.'],['3. Skillset, Experience and Country must match the Allowed values sheet exactly.'],['4. Experience: type it as text, for example 4-8. If Excel turns it into a date, format the column as Text first.'],['5. City is required and must be one of the cities listed for the chosen country on the Cities sheet.'],['6. Job description is required, up to '+MAXJD+' characters.'],['7. The sample row (Req ID '+SAMPLE_ID+') is ignored. Save as .xlsx and upload it with Upload Excel.']]);
+  ins['!cols']=[{wch:110}];XLSX.utils.book_append_sheet(wb,ins,'Instructions');
+  const ap=[['Account','Project']];S.accounts.forEach(a=>{(a.projects||[]).length?a.projects.forEach(p=>ap.push([a.name,p])):ap.push([a.name,''])});const w4=XLSX.utils.aoa_to_sheet(ap);w4['!cols']=[{wch:30},{wch:34}];XLSX.utils.book_append_sheet(wb,w4,'Accounts & Projects');
+  wb.SheetNames=['Requirements','Instructions','Allowed values','Cities','Accounts & Projects'];
+  saveFile('requirements-template.xlsx',XLSX.write(wb,{bookType:'xlsx',type:'array'}));
+}
+function bulkForm(){
+  S.imp=null;
+  modal('<h3>Upload requirements from Excel</h3><p class="muted" style="margin:0 0 12px">Fill in the template, save it, then choose the file. You will see a check of every row before anything is saved.</p>'+
+  '<div class="acts" style="justify-content:flex-start;margin:0 0 14px"><button type="button" class="btn" data-act="tpl">Download Excel template</button></div>'+
+  '<label style="display:grid;gap:4px;font-weight:500;font-size:13px">Choose your filled file (.xlsx, .xls or .csv)<input type="file" id="bu-file" accept=".xlsx,.xls,.csv" style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px"></label>'+
+  '<div id="bu-res" style="margin-top:14px"></div>'+
+  '<div class="acts"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" id="bu-go" data-act="bu-import" disabled>Import</button></div>');
+}
+async function parseUpload(file){
+  const res=$('#bu-res');S.imp=null;$('#bu-go').disabled=true;formErr('');
+  if(!file)return;if(!window.XLSX){res.innerHTML='';return formErr('Excel library did not load. Refresh and try again.')}
+  let rows;
+  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets['Requirements']||wb.Sheets[wb.SheetNames[0]];rows=XLSX.utils.sheet_to_json(ws,{defval:'',raw:false})}
+  catch(e){res.innerHTML='';return formErr('That file could not be read. Use the template as an .xlsx or .csv file.')}
+  rows=rows.map(r=>{const o={};Object.keys(r).forEach(k=>{o[key(k)]=String(r[k]).trim()});return o}).filter(o=>TPL_KEYS.some(k=>o[k]));
+  if(!rows.length){res.innerHTML='';return formErr('No rows found. Fill in the Requirements sheet of the template.')}
+  if(rows.length>500){res.innerHTML='';return formErr('Upload up to 500 rows at a time.')}
+  if(!TPL_KEYS.slice(0,3).every(k=>k in rows[0])){res.innerHTML='';return formErr('Column headers do not match the template. Download the template and copy your data into it.')}
+  const countries=S.geo?Object.keys(S.geo):null;const cmap=countries&&Object.fromEntries(countries.map(c=>[c.toLowerCase(),c]));
+  const seen=new Set(),out=[];
+  rows.forEach((o,i)=>{
+    const errs=[];const id=o.reqid;
+    if(id===SAMPLE_ID)return;
+    if(!id)errs.push('Req ID missing');else if(seen.has(key(id)))errs.push('Duplicate Req ID in file');else if(S.reqs.some(r=>r.id==='r_'+key(id)))errs.push('Req ID already exists');
+    seen.add(key(id));
+    const pos=/^\d+$/.test(o.openpositions)?parseInt(o.openpositions,10):NaN;if(!(pos>=1&&pos<=999))errs.push('Open positions must be 1-999');
+    const skill=SKILLS.find(s=>s.toLowerCase()===o.skillset.toLowerCase());if(!skill)errs.push('Skillset not in list');
+    const exp=EXPS.find(e=>e===o.experience_years.replace(/\s|–|—/g,m=>m.trim()?'-':''));if(!exp)errs.push('Experience must be one of '+EXPS.join(', '));
+    let country=o.country,city=o.city;
+    if(!country)errs.push('Country missing');else if(cmap){country=cmap[country.toLowerCase()];if(!country)errs.push('Country not in list');
+      else{const sl=S.geo[country];if(!city)errs.push('City missing');else if(sl&&sl.length){const c=sl.find(x=>x.toLowerCase()===city.toLowerCase());if(c)city=c;else errs.push('City not in list for '+country)}}}
+    let acc=null,proj=o.project_name;
+    if(!o.account)errs.push('Account missing');else{acc=S.accounts.find(a=>a.name.toLowerCase()===o.account.toLowerCase());if(!acc)errs.push('Account not found. Admin must create it first');else if(!o.project_name)errs.push('Project missing');else{const pn=(acc.projects||[]).find(x=>x.toLowerCase()===o.project_name.toLowerCase());if(pn)proj=pn;else errs.push('Project not under '+acc.name)}}if(!o.hiring_manager)errs.push('Hiring manager missing');if(!o.customer_manager)errs.push('Customer manager missing');
+    if(!o.job_description)errs.push('Job description missing');else if(o.job_description.length>MAXJD)errs.push('Job description over '+MAXJD+' characters');
+    out.push({n:i+2,errs,id,doc:errs.length?null:{reqId:id,openPositions:pos,skill,expRange:exp,country,city,account:acc&&acc.name,project:proj,hiringManager:o.hiring_manager,customerManager:o.customer_manager,jd:o.job_description,status:'Active'}});
+  });
+  S.imp=out.filter(x=>x.doc).map(x=>x.doc);const bad=out.length-S.imp.length;
+  res.innerHTML='<div style="margin-bottom:8px"><span class="pill good">'+S.imp.length+' ready</span> '+(bad?'<span class="pill bad">'+bad+' with problems</span> ':'')+'<span class="muted">'+(bad?'Rows with problems are skipped. Fix them in your file and upload again, or import the ready rows now.':'Everything looks good.')+'</span></div>'+
+   '<div class="panel"><div class="tw" style="max-height:260px;overflow:auto"><table style="min-width:520px"><thead><tr><th>Row</th><th>Req ID</th><th>Result</th></tr></thead><tbody>'+out.map(x=>'<tr><td class="num">'+x.n+'</td><td class="mono">'+esc(x.id)+'</td><td>'+(x.errs.length?'<span class="pill bad">Skipped</span> '+esc(x.errs.join('; ')):'<span class="pill good">Ready</span>')+'</td></tr>').join('')+'</tbody></table></div></div>';
+  $('#bu-go').disabled=!S.imp.length;$('#bu-go').textContent=S.imp.length?'Import '+S.imp.length+' requirement'+(S.imp.length===1?'':'s'):'Import';
+}
+async function runImport(){
+  const docs=S.imp;if(!docs||!docs.length)return;const b=$('#bu-go');b.disabled=true;formErr('');let done=0;const t=nowIso();
+  try{
+    for(let i=0;i<docs.length;i+=10){
+      await Promise.all(docs.slice(i,i+10).map(async d=>{const id='r_'+key(d.reqId);const ex=await S.db.doc('reqs/'+id).get();if(ex.exists)return;
+        await S.db.doc('reqs/'+id).set(Object.assign({},d,{createdAt:t,createdBy:uid(),createdByName:nm(),updatedAt:t,updatedBy:nm()}));done++}));
+      b.textContent='Importing… '+done+'/'+docs.length;
+    }
+    await log('req.import',done+' requirements','Excel upload');S.imp=null;toast(done+' requirement'+(done===1?'':'s')+' imported');closeModal();
+  }catch(e){b.disabled=false;b.textContent='Retry import';formErr((e&&e.message||'Import failed')+' ('+done+' saved so far; rows already saved are skipped on retry)')}
+}
+async function bulkStatus(v){
+  const ids=[...(S.sel||[])].filter(id=>reqById(id));if(!ids.length||!can.editReq({}))return;
+  const msg=$('#bs-msg');if(msg)msg.textContent='Updating '+ids.length+'…';
+  const t=nowIso();let done=0;
+  try{
+    for(let i=0;i<ids.length;i+=10){await Promise.all(ids.slice(i,i+10).map(id=>S.db.doc('reqs/'+id).update({status:v,updatedAt:t,updatedBy:nm()}).then(()=>{done++})))}
+    await log('req.status',done+' requirements','Set to '+v+': '+ids.map(id=>reqById(id).reqId).join(', ').slice(0,500));
+    S.sel.clear();toast(done+' requirement'+(done===1?'':'s')+' set to '+v);
+  }catch(e){toast((e&&e.message||'Update failed')+' ('+done+' updated)')}
+  flReqs();
+}
+async function exportCsv(name,rows){
+  try{const dl=await window.claude.use('downloads');if(!dl)throw 0;await dl.save({filename:name,data:csv(rows)});toast('Export ready')}catch(e){toast('Download is not available here')}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async ev=>{
+  const t=ev.target;
+  if(t.matches&&t.matches('input[data-sel],input[data-selall]'))return;
+  const sh=t.closest&&t.closest('th[data-sort]');if(sh&&!t.closest('input,select')){const so=S.p.sort,k=sh.dataset.sort;if(so.k===k)so.dir=-so.dir;else{so.k=k;so.dir=1}flPipe();return}
+  const pv=t.closest&&t.closest('[data-pview]');if(pv){S.p.view=pv.dataset.pview;try{localStorage.setItem('pview',S.p.view)}catch(e){}document.querySelectorAll('[data-pview]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.pview===S.p.view)));flPipe();return}
+  const ss=t.closest&&t.closest('[data-sstage]');if(ss){const v=ss.dataset.sstage;S.p.round='';S.p.stage=S.p.stage===v?'':v;const sel=$('#p-stage');if(sel)sel.value=S.p.stage;flPipe();return}
+  const sg=t.closest&&t.closest('[data-sgroup]');if(sg){const g=STG_GROUPS.find(x=>x.key===sg.dataset.sgroup);if(g){if(g.subs){const on=S.p.round===g.key&&!S.p.stage;S.p.stage='';S.p.round=on?'':g.key}else{S.p.round='';S.p.stage=S.p.stage===g.key?'':g.key}const sel=$('#p-stage');if(sel)sel.value=S.p.stage;flPipe()}return}
+  const vw=t.closest&&t.closest('[data-view]');if(vw){S.view=vw.dataset.view;try{localStorage.setItem('view',S.view)}catch(e){}document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.view===S.view)));flReqs();return}
+  const th=t.closest&&t.closest('[data-theme-set]');if(th){applyTheme(th.dataset.themeSet);return}
+  const cr=t.closest&&t.closest('[data-cand]');
+  if(cr&&!t.closest('button,a,input,select,textarea')){const x=S.rows.find(r=>r.id===cr.dataset.cand);if(x){if(S.tab==='req'){S.focusCand=x.id;flReq()}else histModal(x)}return}
+  const pk=t.closest&&t.closest('[data-pick]');if(pk){pickPerson(+pk.dataset.pick);return}
+  if(!(t.closest&&t.closest('.dd'))&&t.id!=='rf-hm'&&t.id!=='wf-rn')document.querySelectorAll('.dd').forEach(x=>x.hidden=true);
+  if(t.id==='modal'){closeModal();return}
+  const tab=t.closest('[data-tab]');if(tab){go(tab.dataset.tab);return}
+  const op=t.closest('[data-open]');if(op){go('req',op.dataset.open);return}
+  const a=t.closest('[data-act]');if(!a)return;const act=a.dataset.act,id=a.dataset.id;
+  try{
+  if(act==='close')closeModal();
+  else if(act==='new-req')reqForm();
+  else if(act==='bulk')bulkForm();
+  else if(act==='clear-cf'){Object.keys(S.p.cf).forEach(k=>S.p.cf[k]='');document.querySelectorAll('[data-cf]').forEach(e=>e.value='');flPipe()}
+  else if(act==='clear-stage'){S.p.stage='';S.p.round='';const sel=$('#p-stage');if(sel)sel.value='';flPipe()}
+  else if(act==='add-account')await addAccount();
+  else if(act==='add-project')await addProject(id);
+  else if(act==='rm-project')await rmProject(id,a.dataset.p);
+  else if(act==='rm-account')await rmAccount(id);
+  else if(act==='unfocus'){S.focusCand=null;flReq()}
+  else if(act==='bulk-clear'){S.sel.clear();flReqs()}
+  else if(act==='bulk-status')await bulkStatus(a.dataset.v);
+  else if(act==='tpl')downloadTemplate();
+  else if(act==='bu-import')await runImport();
+  else if(act==='edit-req')reqForm(reqById(id));
+  else if(act==='add-row')rowForm(id);
+  else if(act==='hist-row')histModal(S.rows.find(x=>x.id===id));
+  else if(act==='edit-row')rowForm(null,S.rows.find(x=>x.id===id));
+  else if(act==='del-row'){if(S.confirm!==id){S.confirm=id;fill();return}const x=S.rows.find(r=>r.id===id);S.confirm=null;await S.db.doc('pipeline/'+id).delete();await log('candidate.delete',x.reqId,x.candidateName);toast('Deleted')}
+  else if(act==='add-user')userForm();
+  else if(act==='toggle-user'){const u=S.users.find(x=>x.id===id);await S.db.doc('users/'+id).update({active:u.active===false});await log(u.active===false?'user.enable':'user.disable',u.name)}
+  else if(act==='approve')await approve(id);
+  else if(act==='dismiss'){await S.db.doc('requests/'+id).delete();toast('Dismissed')}
+  else if(act==='exp-reqs')exportCsv('requirements.csv',[['Req ID','Status','Skill','Open positions','Experience','Country','City','Account','Project','Hiring manager','Customer manager','Raised by','Created','Job description']].concat(filteredReqs().map(r=>[r.reqId,r.status,r.skill,r.openPositions,r.expRange,r.country,r.city||r.state,r.account,r.project,r.hiringManager,r.customerManager,r.createdByName,r.createdAt,r.jd])));
+  else if(act==='exp-pipe')exportCsv('pipeline.csv',[['Req ID','Skill','Candidate','Recruiter','Recruiter email','Status','Reason','Notes','Updated','Updated by']].concat(pipeView().map(x=>{const r=reqById(x.reqDoc)||{};return[x.reqId,r.skill,x.candidateName,x.recruiterName,x.recruiterEmail,x.stage,x.reason,x.notes,x.updatedAt,x.updatedBy]})));
+  }catch(e){toast((e&&e.message)||'Action failed')}
+});
+document.addEventListener('submit',ev=>{ev.preventDefault();const id=ev.target.id;if(id==='rf')saveReq();else if(id==='wf')saveRow();else if(id==='uf')saveUser()});
+document.addEventListener('focusin',ev=>{if(ev.target.id==='rf-hm')dirSearch(ev.target.value.trim(),'rf-hml','rf-hm');if(ev.target.id==='wf-rn')dirSearch(ev.target.value.trim(),'wf-rnl','wf-rn')});
+document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.dataset&&ev.target.dataset.sort){ev.preventDefault();ev.target.click()}
+  if((ev.key==='Enter'||ev.key===' ')&&ev.target.dataset&&ev.target.dataset.sgroup){ev.preventDefault();ev.target.click()}
+  if(ev.key==='Enter'&&ev.target.id==='ac-name'){ev.preventDefault();addAccount().catch(e=>toast(e&&e.message||'Failed'))}else if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.pinput){ev.preventDefault();addProject(ev.target.dataset.pinput).catch(e=>toast(e&&e.message||'Failed'))}
+  if(ev.key==='Escape'&&$('#modal').classList.contains('on'))closeModal()});
+document.addEventListener('input',ev=>{const t=ev.target;
+  if(t.id==='f-q'){S.f.q=t.value;flReqs()}
+  else if(t.dataset&&t.dataset.cf&&t.tagName==='INPUT'){S.p.cf[t.dataset.cf]=t.value;flPipe()}
+  else if(t.id==='p-rec'){S.p.recruiter=t.value;flPipe()}
+  else if(t.id==='p-q'){S.p.q=t.value;flPipe()}
+  else if(t.id==='uf-q')searchPeople(t.value.trim());
+  else if(t.id==='rf-hm')dirSearch(t.value.trim(),'rf-hml','rf-hm');
+  else if(t.id==='wf-rn')dirSearch(t.value.trim(),'wf-rnl','wf-rn');
+  else if(t.id==='rf-jd')$('#rf-cnt').textContent=t.value.length+' / '+MAXJD;
+  else if(t.id==='wf-st'){$('#wf-rs-w').hidden=t.value!==DROPOUT;$('#wf-fb-w').hidden=!/ (Select|Reject)$/.test(t.value)}
+});
+document.addEventListener('change',async ev=>{const t=ev.target;
+  if(t.id==='f-skill'){S.f.skill=t.value;flReqs()}else if(t.id==='f-exp'){S.f.exp=t.value;flReqs()}
+  else if(t.id==='f-status'){S.f.status=t.value;flReqs()}else if(t.id==='f-country'){S.f.country=t.value;flReqs()}
+  else if(t.id==='bu-file')parseUpload(t.files&&t.files[0]);
+  else if(t.id==='rf-account'){$('#rf-project').innerHTML=projOpts(t.value,'')}
+  else if(t.id==='f-jump'){if(t.value)go('req',t.value)}
+  else if(t.dataset&&t.dataset.cf&&t.tagName==='SELECT'){S.p.cf[t.dataset.cf]=t.value;flPipe()}
+  else if(t.id==='p-stage'){S.p.stage=t.value;S.p.round='';flPipe()}
+  else if(t.id==='rf-country'){const w=$('#rf-city').parentNode;[...w.children].forEach(c=>c.remove());w.insertAdjacentHTML('beforeend',cityField(t.value,''))}
+  else if(t.dataset.sel){t.checked?S.sel.add(t.dataset.sel):S.sel.delete(t.dataset.sel);flReqs()}
+  else if(t.hasAttribute('data-selall')){filteredReqs().forEach(r=>t.checked?S.sel.add(r.id):S.sel.delete(r.id));flReqs()}
+  else if(t.id==='bs-more'){if(t.value){await bulkStatus(t.value);}}
+  else if(t.dataset.pk){const p=S.p;if(t.dataset.pk==='all'){p.all=true;p.sel.clear()}else{p.all=false;t.checked?p.sel.add(t.dataset.pk):p.sel.delete(t.dataset.pk);if(!p.sel.size)p.all=true}
+    pkKey='';flPipe()}
+  else if(t.dataset.role){try{const u=S.users.find(x=>x.id===t.dataset.role);await S.db.doc('users/'+u.id).update({role:t.value});await log('user.role',u.name,ROLES[u.role]+' → '+ROLES[t.value]);toast('Role updated')}catch(e){toast(e&&e.message||'Failed');flUsers()}}
+});
+boot();
+})();
+</script>
+

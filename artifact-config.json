@@ -1,0 +1,15 @@
+{
+  "capabilities": {
+    "db": {"rules": [
+      {"path": "users", "read": "view", "write": "admin"},
+      {"path": "requests", "read": "view", "write": "interact"},
+      {"path": "accounts", "read": "view", "write": "interact"},
+      {"path": "reqs", "read": "view", "write": "interact"},
+      {"path": "pipeline", "read": "view", "write": "interact"},
+      {"path": "audit", "read": "view", "write": "interact"}
+    ]},
+    "user": {"scopes": ["profile", "email"]},
+    "downloads": true,
+    "assets": {"upload": "interact"}
+  }
+}
