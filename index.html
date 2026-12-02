@@ -292,8 +292,8 @@ function afterData(){
 }
 function showLogin(msg){
   S.gateKey='';S.appUser=null;$('#topbar').hidden=true;closeModal&&closeModal();
-  $('#view').innerHTML='<div class="gate panel"><h2>Sign in</h2><p class="muted">Use the username (or email) and password given to you by your Admin.</p>'+
-  '<form id="lf" class="f" autocomplete="on" style="grid-template-columns:1fr;margin-top:18px"><label>Username or email<input id="lf-u" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="100"></label>'+
+  $('#view').innerHTML='<div class="gate panel"><h2>Sign in</h2><p class="muted">Sign in with your email (user ID) and the password your Admin gave you.</p>'+
+  '<form id="lf" class="f" autocomplete="on" style="grid-template-columns:1fr;margin-top:18px"><label>User ID (email)<input id="lf-u" placeholder="name@company.com" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="100"></label>'+
   '<label>Password<input id="lf-p" type="password" autocomplete="current-password" required maxlength="128"></label>'+
   '<div class="acts" style="margin-top:6px"><span class="err" role="alert">'+esc(msg||'')+'</span><button type="submit" class="btn primary" data-label="Sign in">Sign in</button></div></form></div>';
   const u=$('#lf-u');u&&u.focus();
@@ -526,7 +526,7 @@ function shUsers(){return '<div class="head"><h2>Users and roles</h2><button cla
   '<div class="note">Create a username and password for each person and tell them directly. They sign in with these. If someone forgets their password, use Reset password to set a new one.</div><div class="panel"><div class="tw" id="ut"></div></div>'}
 function flUsers(){
   const u=S.users.slice().sort((a,b)=>String(a.name||a.username).localeCompare(String(b.name||b.username)));
-  $('#ut').innerHTML='<table><thead><tr><th>Name</th><th>Username / email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+u.map(x=>{const me=x.id===uid();
+  $('#ut').innerHTML='<table><thead><tr><th>Name</th><th>User ID</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+u.map(x=>{const me=x.id===uid();
    return '<tr><td>'+esc(x.name)+(me?' <span class="muted">(you)</span>':'')+'</td><td class="mono">'+esc(x.username||x.id)+'</td><td><select data-role="'+esc(x.id)+'" aria-label="Role"'+(me?' disabled':'')+'>'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(x.role===k||(k==='hiring_manager'&&x.role==='engineering')?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></td>'+
    '<td>'+(x.active===false?'<span class="pill bad">Disabled</span>':'<span class="pill good">Active</span>')+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="reset-pw" data-id="'+esc(x.id)+'">Reset password</button> '+(me?'':'<button class="btn sm" data-act="toggle-user" data-id="'+esc(x.id)+'">'+(x.active===false?'Enable':'Disable')+'</button>')+'</td></tr>'}).join('')+'</tbody></table>';
 }
@@ -653,7 +653,7 @@ function pickPerson(i){
 }
 function userForm(){
   modal('<h3>Add user</h3><form id="uf" class="f" autocomplete="off"><label>Full name<input id="uf-n" required maxlength="120"></label>'+
-  '<label>Username or email<small>An email address works</small><input id="uf-u" required minlength="3" maxlength="100" autocapitalize="none" spellcheck="false"></label>'+
+  '<label>User ID (email address)<small>Their email can be their user ID. They sign in with it.</small><input id="uf-u" type="text" placeholder="name@company.com" required minlength="3" maxlength="100" autocapitalize="none" spellcheck="false"></label>'+
   '<label>Password<small>At least 8 characters</small><input id="uf-p" type="text" required minlength="8" maxlength="128" autocomplete="off"></label>'+
   '<label>Role<select id="uf-r">'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(k==='ta'?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></label>'+
   '<div class="acts full"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="Add user">Add user</button></div></form>');
