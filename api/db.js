@@ -6,7 +6,7 @@ const MAX_DOC = 400 * 1024;
 const USER_EDITABLE = ['role', 'active', 'name'];
 
 const parse = (raw) => JSON.parse(raw);
-const cleanId = (s) => (typeof s === 'string' && /^[A-Za-z0-9_.@-]{1,200}$/.test(s) ? s : null);
+const cleanId = (s) => (typeof s === 'string' && /^[A-Za-z0-9_.@+-]{1,200}$/.test(s) ? s : null);
 
 function canWrite(user, col, op) {
   if (col === 'users' || col === 'accounts') return user.role === 'admin';

@@ -116,7 +116,7 @@ function validPassword(pw) {
   return typeof pw === 'string' && pw.length >= 8 && pw.length <= 128;
 }
 function validUsername(u) {
-  return typeof u === 'string' && /^[a-zA-Z0-9._-]{3,40}$/.test(u);
+  return typeof u === 'string' && /^[a-zA-Z0-9._+@-]{3,100}$/.test(u) && (!u.includes('@') || /^[^@]+@[^@]+\.[^@]+$/.test(u));
 }
 
 module.exports = {

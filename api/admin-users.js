@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
       const name = String(b.name || '').trim().slice(0, 120);
       const username = String(b.username || '').trim();
       if (!name) return L.send(res, 400, { error: 'Enter the full name.' });
-      if (!L.validUsername(username)) return L.send(res, 400, { error: 'Username: 3-40 letters, numbers, dot, dash or underscore.' });
+      if (!L.validUsername(username)) return L.send(res, 400, { error: 'Username can be an email address, or 3-100 letters, numbers, dot, dash or underscore.' });
       if (!L.validPassword(b.password)) return L.send(res, 400, { error: 'Password must be 8 to 128 characters.' });
       if (!L.ROLES.includes(b.role)) return L.send(res, 400, { error: 'Pick a role.' });
       if (await L.getUser(username.toLowerCase())) return L.send(res, 409, { error: 'That username is already taken.' });

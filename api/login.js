@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
     if (!id || !pw) return L.send(res, 400, { error: 'Enter your username and password.' });
 
     // Throttle guessing: 10 attempts per 15 minutes per username + IP.
-    const rk = 'rl:' + L.ip(req) + ':' + id.slice(0, 40);
+    const rk = 'rl:' + L.ip(req) + ':' + id.slice(0, 100);
     const n = await L.redis(['INCR', rk]);
     if (n === 1) await L.redis(['EXPIRE', rk, 900]);
     if (n > 10) return L.send(res, 429, { error: 'Too many attempts. Try again in 15 minutes.' });
