@@ -171,12 +171,13 @@ details.pick[open] .menu{position:absolute;z-index:5;top:100%;left:0;margin-top:
     <nav id="nav" aria-label="Sections"></nav>
     <div class="who" id="who"></div>
   </header>
-  <main id="view"><div class="gate panel"><h2>Loading</h2><p class="muted">Signing you in and opening the shared data.</p></div></main>
+  <main id="view"><div class="gate panel"><h2>Loading</h2><p class="muted">Opening the shared data.</p></div></main>
 </div>
 <div id="modal" role="dialog" aria-modal="true"></div>
 <div id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="shim.js"></script>
 <script>
 (function(){
 "use strict";
@@ -237,7 +238,7 @@ const S={view:_vm,accounts:[],db:null,me:null,owner:false,users:[],reqs:[],rows:
   appUser:null,tab:'reqs',selReq:null,geo:null,
   f:{q:'',skill:'',status:'',exp:'',country:''},
   p:{sort:{k:'req',dir:1},cf:{req:'',cand:'',rec:'',stage:'',notes:''},sel:new Set(),all:true,stage:'',round:'',view:(function(){try{return localStorage.getItem('pview')||'req'}catch(e){return'req'}})(),recruiter:'',q:''},confirm:null,gateKey:'',bootstrapped:false};
-const email=()=>String(S.me&&S.me.email||'').toLowerCase();
+const email=()=>'';
 const uid=()=>String(S.me&&S.me.id||'');
 const nm=()=>String(S.me&&S.me.name||email()||'User');
 const role=()=>{const r=S.appUser&&S.appUser.role;return r==='engineering'?'hiring_manager':r};
@@ -262,11 +263,12 @@ async function log(action,target,detail){
 
 /* ---------- boot ---------- */
 async function boot(){
-  const tm=setTimeout(()=>{if(!S.appUser&&!S.gateKey)gate('Could not reach the shared data','Open this page from claude.ai while signed in with your Altimetrik account, then refresh.')},12000);
+  const tm=setTimeout(()=>{if(!S.appUser&&!S.gateKey)gate('Could not reach the shared data','Check your connection and refresh the page.')},12000);
   try{
     const claude=window.claude;
+    if(!await window.__auth.check()){clearTimeout(tm);return showLogin()}
     const user=claude&&await claude.use('user'); const db=claude&&await claude.use('db');
-    if(!user||!db){clearTimeout(tm);return gate('Sign-in needed','This tracker only opens for signed-in members of your organization. Open the link in claude.ai with your Altimetrik account.')}
+    if(!user||!db){clearTimeout(tm);return gate('Something went wrong','The app could not start. Refresh the page.')}
     S.db=db;S.user=user;S.me=await user.me();S.owner=await user.isOwner();
     fetch('geo.json').then(r=>r.json()).then(g=>{S.geo=g}).catch(()=>{});
     const sub=(name,fn,q)=>(q||db.collection(name)).onSnapshot(s=>{fn(s.docs.map(d=>Object.assign({id:d.id},d.data())));if(S.loaded[name]===false){S.loaded[name]=true}afterData()},e=>{console.error(name,e);if(name==='users')gate('Cannot read the user list',(e&&e.message)||'Permission denied.')});
@@ -280,19 +282,30 @@ async function boot(){
 let subAudit=false;
 function afterData(){
   if(!S.loaded.users)return;
-  if(!uid())return gate('Sign-in needed','The app could not identify you. Open it in claude.ai while signed in with your Altimetrik account.');
+  if(!uid())return showLogin();
   S.appUser=S.users.find(u=>u.id===uid())||null;
-  if(!S.appUser&&S.owner&&!S.bootstrapped){S.bootstrapped=true;
-    S.db.doc('users/'+uid()).set({name:nm(),email:email(),role:'admin',active:true,createdAt:nowIso(),createdBy:'owner bootstrap'}).then(()=>log('user.bootstrap',nm(),'Owner became first admin')).catch(e=>gate('Could not create the first admin',e.message));
-    return;}
-  if(!S.appUser){
-    if(!S.requested){S.requested=true;S.db.doc('requests/'+uid()).set({name:nm(),email:email(),requestedAt:nowIso()}).catch(()=>{})}
-    return gate('Access requested','Your sign-in works, but you have no role yet. A request has been sent to the Admins. Once they approve it, refresh this page.',nm());}
+  if(!S.appUser)return gate('No access','Your account was not found. Contact an Admin.');
   if(S.appUser.active===false)return gate('Access disabled','Your account was deactivated. Contact an Admin.');
-  if(can.admin()&&!subAudit){subAudit=true;S.db.collection('requests').onSnapshot(s=>{S.requests=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.tab==='users')flUsers()},()=>{});S.db.collection('audit').orderBy('ts','desc').limit(300).onSnapshot(s=>{S.audit=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.tab==='audit')fill()},()=>{})}
+  if(can.admin()&&!subAudit){subAudit=true;S.db.collection('audit').orderBy('ts','desc').limit(300).onSnapshot(s=>{S.audit=s.docs.map(d=>Object.assign({id:d.id},d.data()));if(S.tab==='audit')fill()},()=>{})}
   const k=role()+'|'+S.appUser.name;
   if(k!==S.gateKey){S.gateKey=k;shell();go(allowed(S.tab)?S.tab:'reqs')}else fill();
 }
+function showLogin(msg){
+  S.gateKey='';S.appUser=null;$('#topbar').hidden=true;closeModal&&closeModal();
+  $('#view').innerHTML='<div class="gate panel"><h2>Sign in</h2><p class="muted">Use the username and password given to you by your Admin.</p>'+
+  '<form id="lf" class="f" autocomplete="on" style="grid-template-columns:1fr;margin-top:18px"><label>Username<input id="lf-u" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40"></label>'+
+  '<label>Password<input id="lf-p" type="password" autocomplete="current-password" required maxlength="128"></label>'+
+  '<div class="acts" style="margin-top:6px"><span class="err" role="alert">'+esc(msg||'')+'</span><button type="submit" class="btn primary" data-label="Sign in">Sign in</button></div></form></div>';
+  const u=$('#lf-u');u&&u.focus();
+}
+window.showLogin=showLogin;
+async function doLogin(){
+  const b=document.querySelector('#lf button[type=submit]'),e=document.querySelector('#lf .err');
+  b.disabled=true;b.textContent='Signing in…';e.textContent='';
+  try{await window.__auth.login($('#lf-u').value.trim(),$('#lf-p').value);location.reload()}
+  catch(x){e.textContent=x.message;b.disabled=false;b.textContent='Sign in';$('#lf-p').value='';$('#lf-p').focus()}
+}
+async function doLogout(){await window.__auth.logout();location.reload()}
 function gate(t,m,mono){
   S.gateKey='';$('#topbar').hidden=true;
   $('#view').innerHTML='<div class="gate panel"><h2>'+esc(t)+'</h2><p class="muted">'+esc(m)+'</p>'+(mono?'<p class="mono" style="overflow-wrap:anywhere;user-select:all">'+esc(mono)+'</p>':'')+'</div>';
@@ -304,7 +317,7 @@ function shell(){
   $('#topbar').hidden=false;
   const tabs=[['reqs','Requirements',1],['pipe','Pipeline',can.pipeline()],['accounts','Accounts',can.admin()],['users','Users',can.admin()],['audit','Activity',can.admin()]].filter(t=>t[2]);
   $('#nav').innerHTML=tabs.map(t=>'<button data-tab="'+t[0]+'">'+t[1]+'</button>').join('');
-  $('#who').innerHTML='<span><b>'+esc(S.appUser.name||nm())+'</b><br>'+esc(ROLES[role()]||role())+'</span>'+themeSeg();
+  $('#who').innerHTML='<span><b>'+esc(S.appUser.name||nm())+'</b><br>'+esc(ROLES[role()]||role())+'</span>'+themeSeg()+'<button type="button" class="btn sm" data-act="logout" style="margin-left:10px">Sign out</button>';
 }
 function go(tab,id){
   S.tab=tab;if(id!==undefined){S.selReq=id;S.focusCand=null}S.confirm=null;
@@ -391,8 +404,8 @@ function rowsTable(rows,showReq){
   '<td class="acts-c"><div class="rowacts"><button class="btn sm" data-act="hist-row" data-id="'+esc(x.id)+'">History ('+((x.history||[]).length)+')</button>'+(can.rows()?'<button class="btn sm" data-act="edit-row" data-id="'+esc(x.id)+'">Update</button><button class="btn sm danger" data-act="del-row" data-id="'+esc(x.id)+'">'+(S.confirm===x.id?'Confirm delete':'Delete')+'</button>':'')+'</div></td></tr>'}).join('')+'</tbody></table>';
 }
 
-function fbLinks(x){const f=(x&&x.feedbacks)||[];return f.length?f.map(y=>'<a href="/_blob/'+esc(y.id)+'" target="_blank" rel="noopener" title="'+esc(y.name)+'">'+esc(y.stage||'Feedback')+'</a>').join('<br>'):'<span class="muted">—</span>'}
-function cvLink(x){return x&&x.cv&&x.cv.id?'<a href="/_blob/'+esc(x.cv.id)+'" target="_blank" rel="noopener">View CV</a>':'<span class="muted">—</span>'}
+function fbLinks(x){const f=(x&&x.feedbacks)||[];return f.length?f.map(y=>'<a href="/api/files?id='+esc(y.id)+'" target="_blank" rel="noopener" title="'+esc(y.name)+'">'+esc(y.stage||'Feedback')+'</a>').join('<br>'):'<span class="muted">—</span>'}
+function cvLink(x){return x&&x.cv&&x.cv.id?'<a href="/api/files?id='+esc(x.cv.id)+'" target="_blank" rel="noopener">View CV</a>':'<span class="muted">—</span>'}
 
 /* ---------- pipeline (admin + hiring manager) ---------- */
 function shPipe(){
@@ -510,14 +523,12 @@ function projOpts(acc,sel){
 }
 
 function shUsers(){return '<div class="head"><h2>Users and roles</h2><button class="btn primary" data-act="add-user">Add user</button></div>'+
-  '<div class="note">Sign-in and password reset are handled by the Altimetrik/Claude account. People who open the app without a role appear under Access requests: pick a role and approve. For Admins, also give them Editor access in Share.</div><div id="rq"></div><div class="panel"><div class="tw" id="ut"></div></div>'}
+  '<div class="note">Create a username and password for each person and tell them directly. They sign in with these. If someone forgets their password, use Reset password to set a new one.</div><div class="panel"><div class="tw" id="ut"></div></div>'}
 function flUsers(){
-  const rq=(S.requests||[]).filter(r=>!S.users.some(u=>u.id===r.id));
-  $('#rq').innerHTML=rq.length?'<div class="sec"><h3>Access requests ('+rq.length+')</h3></div><div class="panel" style="margin-bottom:16px"><div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Requested</th><th>Role</th><th></th></tr></thead><tbody>'+rq.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(r.email||'—')+'</td><td class="muted">'+esc(fmt(r.requestedAt))+'</td><td><select data-rqrole="'+esc(r.id)+'" aria-label="Role">'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(k==='ta'?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></td><td style="white-space:nowrap"><button class="btn sm primary" data-act="approve" data-id="'+esc(r.id)+'">Approve</button> <button class="btn sm danger" data-act="dismiss" data-id="'+esc(r.id)+'">Dismiss</button></td></tr>').join('')+'</tbody></table></div></div>':'';
-  const u=S.users.slice().sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)));
-  $('#ut').innerHTML='<table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+u.map(x=>{const me=x.id===uid();
-   return '<tr><td>'+esc(x.name)+(me?' <span class="muted">(you)</span>':'')+'</td><td>'+esc(x.email||'—')+'</td><td><select data-role="'+esc(x.id)+'" aria-label="Role"'+(me?' disabled':'')+'>'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(x.role===k||(k==='hiring_manager'&&x.role==='engineering')?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></td>'+
-   '<td>'+(x.active===false?'<span class="pill bad">Disabled</span>':'<span class="pill good">Active</span>')+'</td><td>'+(me?'':'<button class="btn sm" data-act="toggle-user" data-id="'+esc(x.id)+'">'+(x.active===false?'Enable':'Disable')+'</button>')+'</td></tr>'}).join('')+'</tbody></table>';
+  const u=S.users.slice().sort((a,b)=>String(a.name||a.username).localeCompare(String(b.name||b.username)));
+  $('#ut').innerHTML='<table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>'+u.map(x=>{const me=x.id===uid();
+   return '<tr><td>'+esc(x.name)+(me?' <span class="muted">(you)</span>':'')+'</td><td class="mono">'+esc(x.username||x.id)+'</td><td><select data-role="'+esc(x.id)+'" aria-label="Role"'+(me?' disabled':'')+'>'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(x.role===k||(k==='hiring_manager'&&x.role==='engineering')?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></td>'+
+   '<td>'+(x.active===false?'<span class="pill bad">Disabled</span>':'<span class="pill good">Active</span>')+'</td><td style="white-space:nowrap"><button class="btn sm" data-act="reset-pw" data-id="'+esc(x.id)+'">Reset password</button> '+(me?'':'<button class="btn sm" data-act="toggle-user" data-id="'+esc(x.id)+'">'+(x.active===false?'Enable':'Disable')+'</button>')+'</td></tr>'}).join('')+'</tbody></table>';
 }
 function shAudit(){return '<div class="head"><h2>Activity log</h2><span class="muted">Latest 300 changes</span></div><div class="panel"><div class="tw" id="at"></div></div>'}
 function flAudit(){
@@ -555,7 +566,7 @@ function reqForm(r){
   '<label>Account<select id="rf-account" required>'+opts(S.accounts.map(a=>a.name).concat(r.account&&!S.accounts.some(a=>a.name===r.account)?[r.account]:[]),r.account,'Select account')+'</select></label>'+
   '<label>Project name<select id="rf-project" required>'+projOpts(r.account,r.project)+'</select></label>'+
   '<div class="fs">People and timing</div>'+
-  '<label style="position:relative">Hiring manager<small>Search the Altimetrik directory, or type a name if not found</small><input id="rf-hm" maxlength="120" autocomplete="off" value="'+esc(r.hiringManager||'')+'"><div class="dd" id="rf-hml" hidden></div></label>'+
+  '<label style="position:relative">Hiring manager<small>Search the team, or type a name if not found</small><input id="rf-hm" maxlength="120" autocomplete="off" value="'+esc(r.hiringManager||'')+'"><div class="dd" id="rf-hml" hidden></div></label>'+
   '<label>Customer manager<input id="rf-cm" maxlength="120" value="'+esc(r.customerManager||'')+'"></label>'+
   '<label>Recruiter<input id="rf-rec" maxlength="120" value="'+esc(r.recruiter||'')+'"></label>'+
   '<label>Target date<input id="rf-due" type="date" value="'+esc(r.targetDate||'')+'"></label>'+
@@ -589,12 +600,12 @@ function rowForm(reqDoc,row){
   const r=reqById(reqDoc||(row&&row.reqDoc))||null;const edit=!!row;row=row||{};const adm=role()==='admin';
   modal('<h3>'+(edit?'Update candidate':'Add candidate')+(r?' · <span class="mono">'+esc(r.reqId)+'</span>':'')+'</h3>'+(adm&&!edit?'<p class="muted" style="margin:-6px 0 12px">As Admin you can enter this on behalf of a Talent Acquisition recruiter. Set the recruiter below.</p>':'')+'<form id="wf" class="f" autocomplete="off">'+
   (r?'<input type="hidden" id="wf-req" value="'+esc(r.id)+'">':'<label class="full">Requirement<select id="wf-req" required><option value="">Select req ID</option>'+S.reqs.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.reqId)+' · '+esc(q.skill)+'</option>').join('')+'</select></label>')+'<input type="hidden" id="wf-id" value="'+esc(row.id||'')+'">'+
-  '<div class="fs">Recruiter</div>'+'<label style="position:relative">Recruiter name<small>Search the Altimetrik directory. Email fills in when you pick a person.</small>'+'<input id="wf-rn" required maxlength="120" autocomplete="off" value="'+esc(row.recruiterName||(adm?'':S.me.name)||'')+'"><div class="dd" id="wf-rnl" hidden></div></label>'+
-  '<label>Recruiter email<small id="wf-hint">&nbsp;</small><input id="wf-re" type="email" maxlength="160" value="'+esc(row.recruiterEmail||(adm?'':email()))+'" placeholder="name@altimetrik.com"></label>'+
+  '<div class="fs">Recruiter</div>'+'<label style="position:relative">Recruiter name<small>Search the team, or type a name. Then enter their email.</small>'+'<input id="wf-rn" required maxlength="120" autocomplete="off" value="'+esc(row.recruiterName||(adm?'':S.me.name)||'')+'"><div class="dd" id="wf-rnl" hidden></div></label>'+
+  '<label>Recruiter email<small id="wf-hint">&nbsp;</small><input id="wf-re" type="email" maxlength="160" value="'+esc(row.recruiterEmail||(adm?'':email()))+'" placeholder="name@company.com"></label>'+
   '<div class="fs">Candidate</div>'+'<label>Candidate name<input id="wf-cn" required maxlength="120" value="'+esc(row.candidateName||'')+'"></label>'+
   '<div class="fs">Interview status</div>'+'<label>Interview status<select id="wf-st" required>'+opts(row.stage&&!STAGES.includes(row.stage)?[row.stage].concat(STAGES):STAGES,row.stage,'Select status')+'</select></label>'+
   '<label class="full" id="wf-rs-w" '+(row.stage===DROPOUT?'':'hidden')+'>Reason for rejecting offer / dropout<textarea id="wf-rs" style="min-height:70px" maxlength="500">'+esc(row.reason||'')+'</textarea></label>'+
-  (edit?(row.cv?'<div class="full muted">Candidate CV: '+cvLink(row)+'</div>':''):'<label class="full">Candidate CV (PDF, required)<small>Required only when the candidate is first added. Max 10 MB. Convert Word files to PDF first.</small><input id="wf-cv" type="file" accept=".pdf,application/pdf" required style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px"></label>')+
+  (edit?(row.cv?'<div class="full muted">Candidate CV: '+cvLink(row)+'</div>':''):'<label class="full">Candidate CV (PDF, required)<small>Required only when the candidate is first added. Max 4 MB. Convert Word files to PDF first.</small><input id="wf-cv" type="file" accept=".pdf,application/pdf" required style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px"></label>')+
   '<label class="full" id="wf-fb-w"'+(/ (Select|Reject)$/.test(row.stage||'')?'':' hidden')+'>Interview feedback attachment (PDF, optional)<small>Attach feedback for a Select or Reject, or just add notes below.</small><input id="wf-fb" type="file" accept=".pdf,application/pdf" style="background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px"></label>'+
   '<label class="full">Notes (optional)<textarea id="wf-nt" style="min-height:70px" maxlength="500">'+esc(row.notes||'')+'</textarea></label>'+
   '<div class="acts full"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="Save">Save</button></div></form>');
@@ -608,7 +619,7 @@ async function saveRow(){
   const cvf=!id&&$('#wf-cv')&&$('#wf-cv').files[0];
   const fbf=!$('#wf-fb-w').hidden&&$('#wf-fb').files[0];
   if(!id&&!cvf)return formErr('Upload the candidate CV (PDF). It is required when the candidate is first added.');
-  for(const f of [cvf,fbf]){if(f&&!pdfOk(f))return formErr('Attachments must be PDF files.');if(f&&f.size>10*1024*1024)return formErr('Attachments can be up to 10 MB.')}
+  for(const f of [cvf,fbf]){if(f&&!pdfOk(f))return formErr('Attachments must be PDF files.');if(f&&f.size>4*1024*1024)return formErr('Attachments can be up to 4 MB.')}
   busy(true);formErr('');
   try{
     const up=async f=>{const as=await window.claude.use('assets');if(!as)throw new Error('File upload is not available for your account. Ask the app owner to check sharing access.');const r2=await as.upload(f.type==='application/pdf'?f:new Blob([f],{type:'application/pdf'}));return{id:r2.id,name:f.name,size:r2.sizeBytes}};
@@ -630,41 +641,51 @@ async function dirSearch(q,boxId,inputId){
   dirHits=hits;const box=$('#'+boxId);if(!box)return;
   box.dataset.for=inputId;
   box.innerHTML=hits.length?hits.slice(0,30).map((h,i)=>'<button type="button" data-pick="'+i+'">'+esc(h.name)+(h.email?'<small>'+esc(h.email)+'</small>':'')+'</button>').join(''):
-    '<div class="dd-msg">'+(failed||q?'No match in the directory (it may be unavailable for your account). You can type the name manually.':'Start typing a name to search the directory.')+'</div>';
+    '<div class="dd-msg">'+(failed||q?'No match. You can type the name manually.':'Start typing a name to search the team.')+'</div>';
   box.hidden=false;
 }
 function pickPerson(i){
   const h=dirHits[i];if(!h)return;const box=document.querySelector('.dd:not([hidden])');const inp=box&&$('#'+box.dataset.for);if(!inp)return;
   inp.value=h.name;if(box)box.hidden=true;
   if(inp.id==='wf-rn'){const e=$('#wf-re'),hint=$('#wf-hint');
-    if(h.email){e.value=h.email;hint.textContent='Email filled from the directory.'}
-    else{e.value='';hint.textContent='The directory did not share this person\'s email. Please enter it.';e.focus()}}
+    if(h.email){e.value=h.email;hint.textContent=''}
+    else{e.value='';hint.textContent='Please enter their email.';e.focus()}}
 }
-let pickHits=[];
 function userForm(){
-  pickHits=[];
-  modal('<h3>Add user</h3><form id="uf" class="f" autocomplete="off"><label class="full">Find a person<small>Search by name or email. If nobody shows up, ask them to open the app once and approve their access request.</small><input id="uf-q" type="search" placeholder="Start typing a name"></label>'+
-  '<div class="full" id="uf-res" style="display:grid;gap:4px"></div>'+
-  '<label>Role<select id="uf-r">'+Object.keys(ROLES).map(k=>'<option value="'+k+'">'+ROLES[k]+'</option>').join('')+'</select></label>'+
+  modal('<h3>Add user</h3><form id="uf" class="f" autocomplete="off"><label>Full name<input id="uf-n" required maxlength="120"></label>'+
+  '<label>Username<small>Letters, numbers, dot, dash, underscore</small><input id="uf-u" required minlength="3" maxlength="40" autocapitalize="none" spellcheck="false"></label>'+
+  '<label>Password<small>At least 8 characters</small><input id="uf-p" type="text" required minlength="8" maxlength="128" autocomplete="off"></label>'+
+  '<label>Role<select id="uf-r">'+Object.keys(ROLES).map(k=>'<option value="'+k+'"'+(k==='ta'?' selected':'')+'>'+ROLES[k]+'</option>').join('')+'</select></label>'+
   '<div class="acts full"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="Add user">Add user</button></div></form>');
 }
-async function searchPeople(q){
-  let hits=[];try{hits=await S.user.search(q)}catch(e){}
-  pickHits=hits;const box=$('#uf-res');if(!box)return;
-  box.innerHTML=hits.length?hits.map((h,i)=>'<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="radio" name="uf-p" value="'+i+'"> '+esc(h.name)+(h.email?' <span class="muted">'+esc(h.email)+'</span>':'')+'</label>').join(''):(q?'<span class="muted">No match found.</span>':'');
+async function adminCall(body){
+  const r=await fetch('/api/admin-users',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401)return showLogin('Your session ended. Please sign in again.');
+  if(!r.ok)throw new Error(j.error||'Request failed');
+  return j;
 }
 async function saveUser(){
-  const sel=document.querySelector('input[name="uf-p"]:checked');if(!sel)return formErr('Pick a person from the search results.');
-  const h=pickHits[+sel.value],r=$('#uf-r').value;
+  const name=$('#uf-n').value.trim(),username=$('#uf-u').value.trim(),password=$('#uf-p').value,r=$('#uf-r').value;
+  if(!name||!username||!password)return formErr('Fill in every field.');
   busy(true);try{
-    if(S.users.some(u=>u.id===h.id)){busy(false);return formErr('That person already has access.')}
-    await S.db.doc('users/'+h.id).set({name:h.name,email:h.email||'',role:r,active:true,createdAt:nowIso(),createdBy:nm()});await log('user.add',h.name,ROLES[r]);toast('User added');closeModal();
+    await adminCall({action:'create',name,username,password,role:r});
+    await log('user.add',name,ROLES[r]+' · username '+username.toLowerCase());toast('User added');closeModal();
   }catch(x){busy(false);formErr(x&&x.message||'Save failed')}
 }
-async function approve(id){
-  const q=(S.requests||[]).find(r=>r.id===id),sel=document.querySelector('[data-rqrole="'+id+'"]');if(!q)return;
-  await S.db.doc('users/'+id).set({name:q.name,email:q.email||'',role:sel.value,active:true,createdAt:nowIso(),createdBy:nm()});
-  await S.db.doc('requests/'+id).delete();await log('user.add',q.name,ROLES[sel.value]);toast('Approved');
+function resetForm(id){
+  const u=S.users.find(x=>x.id===id);if(!u)return;
+  modal('<h3>Reset password</h3><form id="rp" class="f" autocomplete="off" data-id="'+esc(id)+'" style="grid-template-columns:1fr"><p class="muted">Set a new password for <b>'+esc(u.name)+'</b> ('+esc(u.username||u.id)+'). Their current sign-ins will stop working. Tell them the new password directly.</p>'+
+  '<label>New password<small>At least 8 characters</small><input id="rp-p" type="text" required minlength="8" maxlength="128" autocomplete="off"></label>'+
+  '<div class="acts"><span class="err" role="alert"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-label="Reset password">Reset password</button></div></form>');
+}
+async function saveReset(){
+  const id=$('#rp').dataset.id,pw=$('#rp-p').value;const u=S.users.find(x=>x.id===id);
+  busy(true);try{
+    const j=await adminCall({action:'reset',id,password:pw});
+    await log('user.reset',u?u.name:id,'Password reset');toast('Password reset');closeModal();
+    if(j&&j.self)showLogin('Password changed. Please sign in again.');
+  }catch(x){busy(false);formErr(x&&x.message||'Reset failed')}
 }
 /* ---------- bulk upload ---------- */
 const TPL_HEAD=['Req ID','Open Positions','Skillset','Experience (years)','Country','City','Account','Project Name','Hiring Manager','Customer Manager','Job Description'];
@@ -798,13 +819,13 @@ document.addEventListener('click',async ev=>{
   else if(act==='del-row'){if(S.confirm!==id){S.confirm=id;fill();return}const x=S.rows.find(r=>r.id===id);S.confirm=null;await S.db.doc('pipeline/'+id).delete();await log('candidate.delete',x.reqId,x.candidateName);toast('Deleted')}
   else if(act==='add-user')userForm();
   else if(act==='toggle-user'){const u=S.users.find(x=>x.id===id);await S.db.doc('users/'+id).update({active:u.active===false});await log(u.active===false?'user.enable':'user.disable',u.name)}
-  else if(act==='approve')await approve(id);
-  else if(act==='dismiss'){await S.db.doc('requests/'+id).delete();toast('Dismissed')}
+  else if(act==='reset-pw')resetForm(id);else if(act==='logout')await doLogout();
+  
   else if(act==='exp-reqs')exportCsv('requirements.csv',[['Req ID','Status','Skill','Open positions','Experience','Country','City','Account','Project','Hiring manager','Customer manager','Raised by','Created','Job description']].concat(filteredReqs().map(r=>[r.reqId,r.status,r.skill,r.openPositions,r.expRange,r.country,r.city||r.state,r.account,r.project,r.hiringManager,r.customerManager,r.createdByName,r.createdAt,r.jd])));
   else if(act==='exp-pipe')exportCsv('pipeline.csv',[['Req ID','Skill','Candidate','Recruiter','Recruiter email','Status','Reason','Notes','Updated','Updated by']].concat(pipeView().map(x=>{const r=reqById(x.reqDoc)||{};return[x.reqId,r.skill,x.candidateName,x.recruiterName,x.recruiterEmail,x.stage,x.reason,x.notes,x.updatedAt,x.updatedBy]})));
   }catch(e){toast((e&&e.message)||'Action failed')}
 });
-document.addEventListener('submit',ev=>{ev.preventDefault();const id=ev.target.id;if(id==='rf')saveReq();else if(id==='wf')saveRow();else if(id==='uf')saveUser()});
+document.addEventListener('submit',ev=>{ev.preventDefault();const id=ev.target.id;if(id==='rf')saveReq();else if(id==='wf')saveRow();else if(id==='uf')saveUser();else if(id==='rp')saveReset();else if(id==='lf')doLogin()});
 document.addEventListener('focusin',ev=>{if(ev.target.id==='rf-hm')dirSearch(ev.target.value.trim(),'rf-hml','rf-hm');if(ev.target.id==='wf-rn')dirSearch(ev.target.value.trim(),'wf-rnl','wf-rn')});
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.dataset&&ev.target.dataset.sort){ev.preventDefault();ev.target.click()}
   if((ev.key==='Enter'||ev.key===' ')&&ev.target.dataset&&ev.target.dataset.sgroup){ev.preventDefault();ev.target.click()}
@@ -815,7 +836,7 @@ document.addEventListener('input',ev=>{const t=ev.target;
   else if(t.dataset&&t.dataset.cf&&t.tagName==='INPUT'){S.p.cf[t.dataset.cf]=t.value;flPipe()}
   else if(t.id==='p-rec'){S.p.recruiter=t.value;flPipe()}
   else if(t.id==='p-q'){S.p.q=t.value;flPipe()}
-  else if(t.id==='uf-q')searchPeople(t.value.trim());
+  
   else if(t.id==='rf-hm')dirSearch(t.value.trim(),'rf-hml','rf-hm');
   else if(t.id==='wf-rn')dirSearch(t.value.trim(),'wf-rnl','wf-rn');
   else if(t.id==='rf-jd')$('#rf-cnt').textContent=t.value.length+' / '+MAXJD;
